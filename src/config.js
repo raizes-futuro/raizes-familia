@@ -1,0 +1,36 @@
+/*
+ * Configuração do piloto.
+ *
+ * DEMO = true: tudo funciona com dados de exemplo guardados no celular. Nenhum dinheiro se move.
+ * Para ligar o backend real (o mesmo Supabase do painel), confira src/lib/mapa.js e mude DEMO para false.
+ *
+ * Carteira real e saque Pix (CARTEIRA_REAL) só podem ser ligados depois que o app estiver
+ * numa conta de desenvolvedor de Organização na Play Store e a integração com a Decaf estiver pronta.
+ */
+export const CONFIG = {
+  DEMO: true,
+
+  /* Backend (Supabase) */
+  /* Vazio = lê do supabase.json do site (o mesmo do painel). Veja src/lib/mapa.js. */
+  supabaseUrl: '',
+  supabaseAnonKey: '',
+
+  /* Dinheiro */
+  SAQUE_NO_APP: false,     // true mostra o saque simulado no app (use só em conta de Organização)
+  CARTEIRA_REAL: false,    // NÃO LIGAR antes da conta de Organização e da integração Decaf (src/lib/wallet.js)
+  limiteConfirmacaoSaque: 300,
+
+  /* Pessoas e canais */
+  agente: { nome: 'Rose', papel: 'agente do Instituto Vivá' },   // troque pelo nome real
+  whatsappAgente: '',      // ex.: '5575999999999'
+  telefoneSuporte: '',     // ex.: '(75) 3000-0000'
+  ouvidoria: { nome: 'Ouvidoria do Raízes do Futuro', email: '', whatsapp: '' }, // canal que NÃO passa pela agente
+  politicaUrl: 'https://raizes-do-futuro-mvp.vercel.app/privacidade',
+
+  /* Modo demonstração */
+  codigoDemo: '1234',      // código da agente aceito para famílias no teste
+  codigoAgenteDemo: '9999',// código que abre o modo agente no teste
+
+  versao: '0.2.0 (piloto)'
+}
+export const backendAtivo = () => !CONFIG.DEMO

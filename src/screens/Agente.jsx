@@ -1,0 +1,247 @@
+import { useRef, useState } from 'react'
+import Icon from '../components/Icon.jsx'
+import FotoInput from '../components/FotoInput.jsx'
+import { CONFIG } from '../config.js'
+import { brl, kg, falar } from '../lib/core.js'
+import { enfileirar } from '../lib/extras.js'
+
+const MATERIAIS = ['PET', 'Alumínio', 'Vidro', 'Misto', 'Rejeito de praia']
+const PONTOS = ['Praia da Cueira', 'Tassimirim', 'Moreré', 'Boca da Barra', 'Bainema', 'Ponto de coleta da vila']
+const COMUNIDADES = ['Velha Boipeba', 'Moreré', 'Cova da Onça', 'São Sebastião', 'Monte Alegre']
+const TERMO = 'O Raízes do Futuro vai guardar seu nome, telefone e comunidade para pagar pelas suas entregas. Se você tem filhos no programa, o Instituto Vivá confere vacina, matrícula e frequência, e no aplicativo aparece só se estão em dia. Você pode pedir para sair e apagar seus dados quando quiser. Ninguém do projeto vai pedir sua senha ou dinheiro.'
+
+export default function AgenteApp({ s, set, toast, msg, sair, online }) {
+  const [tab, setTab] = useState('familias')
+  const [view, setView] = useState(null) // { t: 'familia', id } | { t: 'cadastro' } | { t: 'saque', id }
+  const bodyRef = useRef(null)
+  const A = s.agenteDados
+  const setA = p => set({ agenteDados: { ...A, ...p } })
+  const go = t => { setTab(t); setView(null); bodyRef.current && (bodyRef.current.scrollTop = 0) }
+  const open = v => { setView(v); bodyRef.current && (bodyRef.current.scrollTop = 0) }
+  const props = { s, set, A, setA, toast, go, open, close: () => setView(null) }
+  const pend = A.saques.filter(x => x.status === 'pendente').length
+  const tabs = [['familias', 'Famílias', 'people'], ['entrega', 'Entrega', 'camera'], ['saques', 'Saques', 'pix'], ['codigos', 'Códigos', 'lock']]
+  let body
+  if (view?.t === 'familia') body = <FamiliaDet {...props} id={view.id} />
+  else if (view?.t === 'cadastro') body = <Cadastro {...props} />
+  else if (view?.t === 'saque') body = <ConfirmarSaque {...props} id={view.id} />
+  else if (tab === 'familias') body = <Familias {...props} />
+  else if (tab === 'entrega') body = <EntregaAgente {...props} />
+  else if (tab === 'saques') body = <Saques {...props} />
+  else body = <Codigos {...props} />
+  return (
+    <div className="app">
+      <main className="body" ref={bodyRef}>
+        <div className="hdr-ag"><span className="av">{CONFIG.agente.nome[0]}</span><span style={{ flex: 1 }}>Modo agente · {CONFIG.agente.nome}<small style={{ display: 'block', fontWeight: 500, opacity: .75 }}>{CONFIG.agente.papel}</small></span><button onClick={sair} style={{ color: '#fff', display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}><Icon n="logout" size={16} />Sair</button></div>
+        {CONFIG.DEMO && <span className="demo" style={{ marginBottom: 10 }}><Icon n="info" size={14} />Teste: famílias e valores de exemplo</span>}
+        {(s.outbox || []).length > 0 && <div className="box gold queue"><Icon n="clock" size={18} /><span><b>{s.outbox.length} {s.outbox.length === 1 ? 'registro esperando' : 'registros esperando'} internet.</b> Vão sozinhos quando o sinal voltar.</span></div>}
+        {body}
+        <div className={'net' + (online ? '' : ' off')}><Icon n={online ? 'wifi' : 'wifioff'} size={14} />{online ? 'Conectado' : 'Sem internet: os registros ficam guardados no celular'}</div>
+      </main>
+      <nav className="tabs" aria-label="Menu da agente">
+        {tabs.map(([k, l, i]) => <button key={k} className={!view && tab === k ? 'on' : ''} onClick={() => go(k)} style={{ position: 'relative' }}><Icon n={i} size={22} />{l}{k === 'saques' && pend > 0 && <span className="dot" style={{ position: 'absolute', top: 8, right: '30%', width: 9, height: 9, borderRadius: '50%', background: 'var(--gold-b)' }} />}</button>)}
+      </nav>
+      {msg && <div className="toast" role="status"><Icon n="check" size={18} />{msg}</div>}
+    </div>
+  )
+}
+
+function Familias({ A, open }) {
+  const [q, setQ] = useState('')
+  const lista = A.familias.filter(f => (f.nome + f.comunidade + f.id).toLowerCase().includes(q.toLowerCase()))
+  return (
+    <>
+      <h1 className="h1">Famílias</h1>
+      <p className="lead">{A.familias.length} famílias no programa · {A.familias.filter(f => !f.celular).length} sem celular, atendidas por você</p>
+      <button className="fab" onClick={() => open({ t: 'cadastro' })}><Icon n="plus" size={22} />Cadastrar família</button>
+      <div className="search"><Icon n="user" size={18} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por nome, comunidade ou código" aria-label="Buscar família" /></div>
+      <div className="card" style={{ padding: '4px 16px' }}>
+        {lista.map(f => (
+          <button className="li" key={f.id} onClick={() => open({ t: 'familia', id: f.id })}>
+            <span className="av">{f.nome.split(' ').map(x => x[0]).slice(0, 2).join('')}</span>
+            <span className="t">{f.nome}<small>{f.id} · {f.comunidade} · {f.filhos} {f.filhos === 1 ? 'filho' : 'filhos'}</small>
+              <span style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                {!f.celular && <span className="tag g-gray" style={{ margin: 0 }}>sem celular</span>}
+                {!f.consentimento && <span className="tag g-red" style={{ margin: 0 }}>sem consentimento</span>}
+                {f.nova && <span className="tag g-gold" style={{ margin: 0 }}>nova</span>}
+              </span>
+            </span>
+            <Icon n="arrow" size={18} />
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
+
+function FamiliaDet({ s, set, A, setA, id, close, toast, go }) {
+  const f = A.familias.find(x => x.id === id)
+  const [troca, setTroca] = useState(false)
+  const [chk, setChk] = useState({ presentes: false, doc: false })
+  const [para, setPara] = useState('')
+  const [code, setCode] = useState(null)
+  const gerar = fin => { const c = String(Math.floor(100000 + Math.random() * 900000)); setCode({ c, fin }); const { outbox } = enfileirar(s, 'pedido', { tipo: 'gerar_codigo', familia: f.id, finalidade: fin }, 'COD'); set({ outbox, agenteDados: { ...A, codigos: [{ familia: f.nome, fin, c, quando: 'agora' }, ...A.codigos] } }) }
+  return (
+    <>
+      <button className="bk" onClick={close}><Icon n="back" size={18} />Famílias</button>
+      <h1 className="h1">{f.nome}</h1>
+      <p className="lead">{f.id} · {f.comunidade} · {f.telefone || 'sem celular'}</p>
+      <div className="card" style={{ padding: '4px 16px' }}>
+        <div className="kv"><span>Saldo</span><b>{brl(f.saldo)}</b></div>
+        <div className="kv"><span>Filhos no programa</span><b>{f.filhos}</b></div>
+        <div className="kv"><span>Consentimento</span><b className={f.consentimento ? 'c-work' : 'c-red'}>{f.consentimento ? 'registrado' : 'pendente'}</b></div>
+      </div>
+      {!f.consentimento && <div className="box red">Sem consentimento, a família não entra na base e não recebe. Leia o termo com a pessoa e registre.</div>}
+      {!f.consentimento && <button className="cta" onClick={() => { setA({ familias: A.familias.map(x => x.id === id ? { ...x, consentimento: true } : x) }); toast('Consentimento registrado.') }}>Registrar consentimento agora</button>}
+      <button className="cta line" onClick={() => go('entrega')}><Icon n="camera" size={18} />Registrar entrega para esta família</button>
+      <div className="sec">Acesso ao app</div>
+      {code ? (
+        <div className="card center">
+          <b>{code.fin === 'entrar' ? 'Código para entrar no app' : 'Código para trocar o PIN'}</b>
+          <div className="big-code">{code.c}</div>
+          <p className="lead">Mostre ou dite para {f.nome.split(' ')[0]}. Vale por 30 minutos e só uma vez. Não envie por mensagem.</p>
+          <button className="cta ghost" onClick={() => setCode(null)}>Pronto</button>
+        </div>
+      ) : (
+        <div className="acts" style={{ marginTop: 10 }}>
+          <button className="p" style={{ background: 'var(--card)', boxShadow: '0 1px 2px var(--line)' }} disabled={!f.celular} onClick={() => gerar('entrar')}><Icon n="phone" size={18} />Código de entrada</button>
+          <button className="p" style={{ background: 'var(--card)', boxShadow: '0 1px 2px var(--line)' }} disabled={!f.celular} onClick={() => gerar('trocar_pin')}><Icon n="lock" size={18} />Trocar PIN</button>
+        </div>
+      )}
+      <div className="sec">Responsável pelas crianças</div>
+      {!troca ? <button className="cta line" onClick={() => setTroca(true)} disabled={!f.filhos}><Icon n="people" size={18} />Trocar quem recebe o bônus</button> : (
+        <div className="card">
+          <b>Confirmação presencial</b>
+          <p className="lead">A mudança protege as crianças: só registre com as duas pessoas presentes.</p>
+          <label className="lbl" htmlFor="np">Nome de quem passa a cuidar</label>
+          <input id="np" className="in" value={para} onChange={e => setPara(e.target.value)} />
+          {[['presentes', 'A pessoa atual e a nova estão aqui comigo'], ['doc', 'Conferi o documento da nova pessoa']].map(([k, t]) => <button key={k} className={'opt' + (chk[k] ? ' on' : '')} onClick={() => setChk({ ...chk, [k]: !chk[k] })}><span className="radio" />{t}</button>)}
+          <div className="box gold">Depois da sua confirmação, a equipe aprova. O bônus do mês fica guardado até lá.</div>
+          <button className="cta" disabled={!para || !chk.presentes || !chk.doc} onClick={() => { const { outbox, item } = enfileirar(s, 'mudanca_responsavel', { familia: f.id, para, validada_agente: true }, 'MUD'); set({ outbox, agenteDados: { ...A, mudancas: [...A.mudancas, { familia: f.nome, para, protocolo: item.protocolo }] } }); setTroca(false); toast(`Mudança enviada para aprovação. Protocolo ${item.protocolo}.`) }}>Confirmar e enviar</button>
+        </div>
+      )}
+    </>
+  )
+}
+
+function Cadastro({ s, set, A, close, toast }) {
+  const [d, setD] = useState({ nome: '', comunidade: '', telefone: '', semCelular: false, resp2: '', filhos: [] })
+  const [filho, setFilho] = useState('')
+  const [ouviu, setOuviu] = useState(false)
+  const [termoFoto, setTermoFoto] = useState(null)
+  const ok = d.nome.trim().length > 3 && d.comunidade && (d.semCelular || d.telefone.replace(/\D/g, '').length >= 10) && ouviu
+  return (
+    <>
+      <button className="bk" onClick={close}><Icon n="back" size={18} />Famílias</button>
+      <h1 className="h1">Cadastrar família</h1>
+      <label className="lbl" htmlFor="cn">Nome de quem é titular</label>
+      <input id="cn" className="in" value={d.nome} onChange={e => setD({ ...d, nome: e.target.value })} autoComplete="off" />
+      <span className="lbl">Comunidade</span>
+      <div className="chipsl">{COMUNIDADES.map(c => <button key={c} className={'chip' + (d.comunidade === c ? ' on' : '')} onClick={() => setD({ ...d, comunidade: c })}>{c}</button>)}</div>
+      <label className="lbl" htmlFor="ct">Celular</label>
+      <input id="ct" className="in" inputMode="tel" value={d.telefone} disabled={d.semCelular} onChange={e => setD({ ...d, telefone: e.target.value })} placeholder="(75) 9 0000-0000" />
+      <button className={'opt' + (d.semCelular ? ' on' : '')} onClick={() => setD({ ...d, semCelular: !d.semCelular, telefone: '' })}><span className="radio" />Não tem celular (eu atendo pessoalmente)</button>
+      <label className="lbl" htmlFor="c2">Outra pessoa responsável (opcional)</label>
+      <input id="c2" className="in" value={d.resp2} onChange={e => setD({ ...d, resp2: e.target.value })} placeholder="Nome" />
+      <span className="lbl">Filhos (só o primeiro nome)</span>
+      <div className="numin"><input value={filho} onChange={e => setFilho(e.target.value)} placeholder="Primeiro nome" style={{ fontFamily: 'inherit', fontSize: 16, textAlign: 'left' }} /><button onClick={() => { if (filho.trim()) { setD({ ...d, filhos: [...d.filhos, filho.trim().split(' ')[0]] }); setFilho('') } }} aria-label="Adicionar filho"><Icon n="plus" size={22} /></button></div>
+      {d.filhos.length > 0 && <div className="chipsl">{d.filhos.map((n, i) => <span key={i} className="chip on">{n}</span>)}</div>}
+      <div className="box sand">Documentos das crianças ficam com o Instituto Vivá. Não fotografe documentos no app.</div>
+      <div className="sec">Consentimento</div>
+      <div className="card"><p className="lead" style={{ marginTop: 0 }}>{TERMO}</p><button className="speak" onClick={() => falar(TERMO)}><Icon n="sound" size={18} />Ler em voz alta para a pessoa</button></div>
+      <button className={'opt' + (ouviu ? ' on' : '')} onClick={() => setOuviu(!ouviu)}><span className="radio" />A pessoa ouviu o termo e concordou</button>
+      <span className="lbl">Foto do termo assinado (opcional)</span>
+      <FotoInput value={termoFoto} onChange={setTermoFoto} rotulo="Se a pessoa assinou no papel" />
+      <button className="cta" disabled={!ok} onClick={() => {
+        const id = 'F-' + String(30 + A.familias.length).padStart(3, '0')
+        const nova = { id, nome: d.nome.trim(), comunidade: d.comunidade, telefone: d.telefone, celular: !d.semCelular, filhos: d.filhos.length, consentimento: true, saldo: 0, nova: true }
+        const { outbox } = enfileirar(s, 'familia_nova', { ...nova, responsavel2: d.resp2, filhos: d.filhos, termoFoto: termoFoto && termoFoto.data }, 'FAM')
+        set({ outbox, agenteDados: { ...A, familias: [nova, ...A.familias] } })
+        toast(`${nova.nome} cadastrada (${id}).`); close()
+      }}>{ok ? 'Salvar cadastro' : 'Preencha os dados e o consentimento'}</button>
+    </>
+  )
+}
+
+function EntregaAgente({ s, set, A, toast }) {
+  const [fam, setFam] = useState('')
+  const [foto, setFoto] = useState(null)
+  const [mat, setMat] = useState('')
+  const [peso, setPeso] = useState('')
+  const [local, setLocal] = useState('')
+  const p = parseFloat(String(peso).replace(',', '.')) || 0
+  const pronto = fam && foto && mat && p > 0 && local
+  const reset = () => { setFam(''); setFoto(null); setMat(''); setPeso(''); setLocal('') }
+  return (
+    <>
+      <h1 className="h1">Registrar entrega</h1>
+      <p className="lead">Para quem não tem celular ou precisa de ajuda. A renda vai para a família escolhida.</p>
+      <span className="lbl">1. De quem é a entrega</span>
+      <div className="chipsl">{A.familias.filter(f => f.consentimento).map(f => <button key={f.id} className={'chip' + (fam === f.id ? ' on' : '')} onClick={() => setFam(f.id)}>{f.nome}{!f.celular ? ' · sem celular' : ''}</button>)}</div>
+      <span className="lbl">2. Foto da sacola</span>
+      <FotoInput value={foto} onChange={setFoto} />
+      <span className="lbl">3. Material</span>
+      <div className="chipsl">{MATERIAIS.map(m => <button key={m} className={'chip' + (mat === m ? ' on' : '')} onClick={() => setMat(m)}>{m}</button>)}</div>
+      <span className="lbl">4. Peso na balança (kg)</span>
+      <div className="numin"><button onClick={() => setPeso(String(Math.max(0, +(p - 0.5).toFixed(1))).replace('.', ','))}>−</button><input inputMode="decimal" value={peso} onChange={e => setPeso(e.target.value.replace(/[^0-9,.]/g, ''))} placeholder="0,0" aria-label="Peso em quilos" /><button onClick={() => setPeso(String(+(p + 0.5).toFixed(1)).replace('.', ','))}>+</button></div>
+      <span className="lbl">5. Local</span>
+      <div className="chipsl">{PONTOS.map(l => <button key={l} className={'chip' + (local === l ? ' on' : '')} onClick={() => setLocal(l)}>{l}</button>)}</div>
+      <button className="cta" disabled={!pronto} onClick={() => {
+        const f = A.familias.find(x => x.id === fam)
+        const { outbox } = enfileirar(s, 'entrega', { familiaId: fam, material: mat, kg: p, local, hash: foto.hash, foto: foto.data, porAgente: true }, 'ENT')
+        set({ outbox, agenteDados: { ...A, registradas: [{ familia: f.nome, material: mat, kg: p, local, quando: 'agora' }, ...A.registradas] } })
+        toast(`Entrega de ${kg(p)} registrada para ${f.nome}.`); reset()
+      }}>{pronto ? 'Registrar entrega' : 'Complete os 5 passos'}</button>
+      {A.registradas.length > 0 && <><div className="sec">Registradas por você hoje</div><div className="card" style={{ padding: '4px 16px' }}>{A.registradas.map((r, i) => <div className="li" key={i}><span className="icb g-gold"><Icon n="bag" /></span><span className="t">{kg(r.kg)} de {r.material}<small>{r.familia} · {r.local}</small></span><span className="m c-gold">Conferindo</span></div>)}</div></>}
+    </>
+  )
+}
+
+function Saques({ A, open }) {
+  const pend = A.saques.filter(x => x.status === 'pendente'), feitos = A.saques.filter(x => x.status !== 'pendente')
+  return (
+    <>
+      <h1 className="h1">Saques assistidos</h1>
+      <p className="lead">Para quem não tem Pix. Você entrega o valor e registra a confirmação da pessoa.</p>
+      {!pend.length && <div className="box sand">Nenhum pedido esperando.</div>}
+      <div className="card" style={{ padding: '4px 16px' }}>{pend.map(x => <button className="li" key={x.id} onClick={() => open({ t: 'saque', id: x.id })}><span className="icb g-gold"><Icon n="pix" /></span><span className="t">{x.familia}<small>pedido em {x.pedido}</small></span><span className="m">{brl(x.valor)}</span></button>)}</div>
+      {feitos.length > 0 && <><div className="sec">Confirmados</div><div className="card" style={{ padding: '4px 16px' }}>{feitos.map(x => <div className="li" key={x.id}><span className="icb g-green"><Icon n="check" /></span><span className="t">{x.familia}<small>comprovante {x.comprovante}</small></span><span className="m c-work">{brl(x.valor)}</span></div>)}</div></>}
+      {!CONFIG.CARTEIRA_REAL && <div className="box gold">Nesta versão, o saque assistido é só registrado. A baixa no saldo acontece quando a carteira real for ligada.</div>}
+    </>
+  )
+}
+
+function ConfirmarSaque({ s, set, A, id, close, toast }) {
+  const x = A.saques.find(q => q.id === id)
+  const [chk, setChk] = useState({ doc: false, contou: false })
+  const [foto, setFoto] = useState(null)
+  return (
+    <>
+      <button className="bk" onClick={close}><Icon n="back" size={18} />Saques</button>
+      <h1 className="h1">Confirmar saque</h1>
+      <div className="amt"><small>{x.familia}</small><div className="v">{brl(x.valor)}</div><small>pedido em {x.pedido}</small></div>
+      {[['doc', 'Conferi o documento da pessoa'], ['contou', 'A pessoa contou e recebeu o valor']].map(([k, t]) => <button key={k} className={'opt' + (chk[k] ? ' on' : '')} onClick={() => setChk({ ...chk, [k]: !chk[k] })}><span className="radio" />{t}</button>)}
+      <span className="lbl">Foto do recibo assinado</span>
+      <FotoInput value={foto} onChange={setFoto} rotulo="Recibo com a assinatura ou digital da pessoa" />
+      <div className="box gold"><b>Nunca</b> peça o PIN da família. A confirmação é pelo documento e pelo recibo.</div>
+      <button className="cta" disabled={!chk.doc || !chk.contou || !foto} onClick={() => {
+        const comp = 'SA-' + Date.now().toString().slice(-6)
+        const { outbox } = enfileirar(s, 'saque_confirmado', { saque: id, familia: x.familiaId, valor: x.valor, comprovante: comp, recibo: foto.data }, 'SAQ')
+        set({ outbox, agenteDados: { ...A, saques: A.saques.map(q => q.id === id ? { ...q, status: 'confirmado', comprovante: comp } : q) } })
+        toast(`Saque confirmado. Comprovante ${comp}.`); close()
+      }}>Confirmar entrega do dinheiro</button>
+    </>
+  )
+}
+
+function Codigos({ A, go }) {
+  return (
+    <>
+      <h1 className="h1">Códigos de acesso</h1>
+      <p className="lead">Gere na frente da pessoa, pela ficha da família. Cada código vale 30 minutos e só uma vez.</p>
+      <button className="cta" onClick={() => go('familias')}><Icon n="people" size={18} />Escolher a família</button>
+      <div className="box sand">Use o código de entrada para quem vai começar a usar o app ou trocou de celular, e o de troca de PIN para quem esqueceu o PIN. Nunca envie o código por mensagem.</div>
+      {A.codigos.length > 0 && <><div className="sec">Gerados agora</div><div className="card" style={{ padding: '4px 16px' }}>{A.codigos.map((c, i) => <div className="li" key={i}><span className="icb g-gray"><Icon n="lock" /></span><span className="t">{c.familia}<small>{c.fin === 'entrar' ? 'entrada no app' : 'troca de PIN'} · {c.quando}</small></span><span className="m" style={{ letterSpacing: '.1em' }}>{c.c}</span></div>)}</div></>}
+    </>
+  )
+}
