@@ -25,7 +25,7 @@ export const CONFIG = {
   whatsappAgente: '',      // ex.: '5575999999999'
   telefoneSuporte: '',     // ex.: '(75) 3000-0000'
   ouvidoria: { nome: 'Ouvidoria do Raízes do Futuro', email: '', whatsapp: '' }, // canal que NÃO passa pela agente
-  politicaUrl: 'https://raizes-do-futuro-mvp.vercel.app/privacidade',
+  politicaUrl: 'https://raizesfamilia-uniwork.vercel.app/privacidade', // public/privacidade.html (cópia de loja/privacidade.html)
 
   /* Modo demonstração */
   codigoDemo: '1234',      // código da agente aceito para famílias no teste
