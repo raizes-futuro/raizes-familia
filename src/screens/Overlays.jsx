@@ -166,7 +166,7 @@ export function Privacidade({ s, set, close, toast }) {
       {confirma && (
         <div className="box gold">
           <b>Desligar "{s.consentimentos[confirma].titulo}"?</b>
-          {confirma === 'filhos' && ' Sem essa autorização, o Vivá não confere as comprovações e o bônus dos filhos para de ser liberado. O que já está guardado não se perde.'}
+          {confirma === 'filhos' && ' Sem essa autorização, a equipe do Raízes não confere as comprovações e o bônus dos filhos para de ser liberado. O que já está guardado não se perde.'}
           {confirma === 'avisos' && ' Você deixa de receber mensagens. Continua vendo tudo no app.'}
           {confirma === 'fotos' && ' Sem a foto, as próximas entregas precisam ser conferidas pessoalmente pela agente.'}
           <div className="acts" style={{ marginTop: 12 }}>
@@ -178,7 +178,7 @@ export function Privacidade({ s, set, close, toast }) {
       <div className="sec">Quem vê o quê</div>
       <div className="card" style={{ padding: '4px 16px' }}>
         <div className="kv"><span>Você</span><b>tudo da sua conta</b></div>
-        <div className="kv"><span>Agente do Vivá</span><b>seu cadastro e se os filhos estão em dia</b></div>
+        <div className="kv"><span>Agente do Raízes</span><b>seu cadastro e se os filhos estão em dia</b></div>
         <div className="kv"><span>Equipe do projeto</span><b>suas entregas por um código, sem seu nome</b></div>
         <div className="kv"><span>Público na blockchain</span><b>só totais, nunca dados pessoais</b></div>
       </div>

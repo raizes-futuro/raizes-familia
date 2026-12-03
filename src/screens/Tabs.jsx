@@ -35,7 +35,7 @@ export function Home({ s, set, go, open }) {
   }
   return (
     <>
-      {s.semAcesso && <div className="box gold"><b>Seu cadastro não está ativo neste celular.</b> Isso acontece quando a autorização vence ou é retirada. Procure a agente do Vivá para renovar.</div>}
+      {s.semAcesso && <div className="box gold"><b>Seu cadastro não está ativo neste celular.</b> Isso acontece quando a autorização vence ou é retirada. Procure a agente do Raízes para renovar.</div>}
       <div className="top">
         <div className="hi">Bom dia,<b>{s.familia.nome}</b></div>
         <button className="round" onClick={() => open('avisos')} aria-label={`Avisos, ${naoLidos} novos`}><Icon n="bell" />{naoLidos > 0 && <span className="dot" />}</button>
@@ -147,7 +147,7 @@ export function Filhos({ s, open }) {
         )
       })}
       <div className="box sand"><b>Seu pagamento da coleta está garantido.</b> O bônus é um extra para os filhos e não mexe no que você ganha trabalhando.</div>
-      <div className="box green">Quem confere é o Instituto Vivá, pessoalmente. Os documentos dos seus filhos não ficam no aplicativo.</div>
+      <div className="box green">Quem confere é a equipe do Raízes, pessoalmente. Os documentos dos seus filhos não ficam no aplicativo.</div>
       <button className="cta ghost" onClick={() => open('agente')}><Icon n="chat" size={18} />Tenho dúvida sobre o bônus</button>
     </>
   )
@@ -160,7 +160,7 @@ export function Ajuda({ s, set, open, sair }) {
     ['E se eu não tiver internet?', 'O app mostra o último saldo salvo e envia tudo quando o sinal voltar.'],
     ['Alguém pode mexer no meu dinheiro?', 'Não. A conta é sua e o dinheiro só sai com o seu PIN.'],
     ['Não tenho Pix. Como saco?', `A agente ${CONFIG.agente.nome} faz o saque assistido com você, em mãos, com comprovante.`],
-    ['Esqueci meu PIN', 'Procure a agente do Vivá pessoalmente. Por segurança, o PIN não é recuperado por mensagem.'],
+    ['Esqueci meu PIN', 'Procure a agente do Raízes pessoalmente. Por segurança, o PIN não é recuperado por mensagem.'],
     ['Uma entrega foi recusada. E agora?', 'Abra a entrega em Entregas e toque em Não concordo. Uma pessoa da equipe revisa.']
   ]
   return (

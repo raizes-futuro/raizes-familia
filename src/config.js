@@ -21,11 +21,16 @@ export const CONFIG = {
   limiteConfirmacaoSaque: 300,
 
   /* Pessoas e canais */
-  agente: { nome: 'Rose', papel: 'agente do Instituto Vivá' },   // troque pelo nome real
+  agente: { nome: 'Rose', papel: 'agente do Raízes do Futuro' },   // troque pelo nome real
   whatsappAgente: '',      // ex.: '5575999999999'
   telefoneSuporte: '',     // ex.: '(75) 3000-0000'
   ouvidoria: { nome: 'Ouvidoria do Raízes do Futuro', email: '', whatsapp: '' }, // canal que NÃO passa pela agente
   politicaUrl: 'https://raizes-do-futuro-mvp.vercel.app/privacidade',
+
+  /* Entrada */
+  /* false = só entra com o código da agente (de graça). true = mostra também "Código por SMS",
+     que exige um provedor de SMS pago ligado no Supabase (Authentication > Providers > Phone). */
+  SMS_LOGIN: false,
 
   /* Modo demonstração */
   codigoDemo: '1234',      // código da agente aceito para famílias no teste

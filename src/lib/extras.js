@@ -77,7 +77,7 @@ export async function gerarExtratoPDF(s, mesNum, mesNome) {
   d.setFont('helvetica', 'normal'); d.setFontSize(11); d.text(`Extrato de ${mesNome} de 2026`, 16, 25)
   d.setTextColor(21, 36, 29); d.setFontSize(11)
   let y = 48
-  d.text(`Titular: ${s.familia.nome}`, 16, y); d.text(`Cadastro: ${s.familia.id} · ${s.familia.comunidade}, Boipeba, Cairu, BA`, 16, y + 6); y += 18
+  d.text(`Titular: ${s.familia.nome}`, 16, y); d.text(`Cadastro: ${s.familia.id} · ${s.familia.comunidade}, Cairu, BA`, 16, y + 6); y += 18
   d.setFont('helvetica', 'bold'); d.text('Resumo', 16, y); d.setFont('helvetica', 'normal'); y += 7
   const linha = (a, b) => { d.text(a, 16, y); d.text(b, 194, y, { align: 'right' }); y += 7 }
   linha('Renda pelo trabalho de coleta (60% das vendas)', brl(trab))
