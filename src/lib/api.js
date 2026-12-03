@@ -74,6 +74,23 @@ export async function entrarComCodigoAgente(telefone, codigo) {
   if (r.error) return { ok: false }
   return { ok: true, ...(await meuPapel(s, r.data.user.id)) }
 }
+/* A agente pede ao servidor um código de uso único para a família (entrar no app ou trocar o PIN).
+   O servidor guarda só o hash; o número volta uma vez, para a agente mostrar ou ditar.
+   Precisa de internet: sem conexão o código não existe no servidor e a família não conseguiria entrar. */
+export async function gerarCodigoAcesso({ familiaId, telefone, finalidade }) {
+  if (!backendAtivo()) { await espera(300); return { ok: true, codigo: String(Math.floor(100000 + Math.random() * 900000)), demo: true } }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, erro: 'Sem internet. O código precisa ser gerado com conexão. Tente de novo quando tiver sinal.' }
+  const { data, error } = await (await sb()).functions.invoke('gerar-codigo', { body: { telefone: soNumeros(telefone), finalidade, familia_id: familiaId } })
+  if (error) {
+    const st = error.context?.status
+    if (st === 403) return { ok: false, erro: 'Seu papel na equipe não pode gerar códigos. Peça a uma validadora ou gestora.' }
+    if (st === 422) return { ok: false, erro: 'Esta família ainda não está cadastrada no sistema. A validadora precisa aprovar o cadastro no painel antes.' }
+    if (st === 401) return { ok: false, erro: 'Sua sessão expirou. Saia e entre de novo.' }
+    return { ok: false, erro: 'Não conseguimos gerar o código agora. Confira a internet e tente de novo.' }
+  }
+  if (!data?.ok || !data.codigo) return { ok: false, erro: 'Não conseguimos gerar o código agora. Tente de novo.' }
+  return { ok: true, codigo: data.codigo }
+}
 export async function validarCodigoTrocaPin(codigo) {
   if (!backendAtivo()) { await espera(400); return codigo === CONFIG.codigoDemo }
   const { data } = await (await sb()).functions.invoke('validar-troca-pin', { body: { codigo } })

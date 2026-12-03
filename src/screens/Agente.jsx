@@ -4,11 +4,15 @@ import FotoInput from '../components/FotoInput.jsx'
 import { CONFIG } from '../config.js'
 import { brl, kg, falar } from '../lib/core.js'
 import { enfileirar } from '../lib/extras.js'
+import { gerarCodigoAcesso } from '../lib/api.js'
+
+/* Quem pode gerar código de acesso: tem que bater com a função supabase/functions/gerar-codigo. */
+const PAPEIS_QUE_GERAM_CODIGO = ['validador', 'gestor']
 
 const MATERIAIS = ['PET', 'Alumínio', 'Vidro', 'Misto', 'Rejeito de praia']
 const PONTOS = ['Praia da Cueira', 'Tassimirim', 'Moreré', 'Boca da Barra', 'Bainema', 'Ponto de coleta da vila']
-const COMUNIDADES = ['Velha Boipeba', 'Moreré', 'Cova da Onça', 'São Sebastião', 'Monte Alegre']
-const TERMO = 'O Raízes do Futuro vai guardar seu nome, telefone e comunidade para pagar pelas suas entregas. Se você tem filhos no programa, o Instituto Vivá confere vacina, matrícula e frequência, e no aplicativo aparece só se estão em dia. Você pode pedir para sair e apagar seus dados quando quiser. Ninguém do projeto vai pedir sua senha ou dinheiro.'
+const COMUNIDADES = ['Centro', 'Moreré', 'Cova da Onça', 'São Sebastião', 'Monte Alegre']
+const TERMO = 'O Raízes do Futuro vai guardar seu nome, telefone e comunidade para pagar pelas suas entregas. Se você tem filhos no programa, a equipe do Raízes confere vacina, matrícula e frequência, e no aplicativo aparece só se estão em dia. Você pode pedir para sair e apagar seus dados quando quiser. Ninguém do projeto vai pedir sua senha ou dinheiro.'
 
 export default function AgenteApp({ s, set, toast, msg, sair, online }) {
   const [tab, setTab] = useState('familias')
@@ -80,7 +84,22 @@ function FamiliaDet({ s, set, A, setA, id, close, toast, go }) {
   const [chk, setChk] = useState({ presentes: false, doc: false })
   const [para, setPara] = useState('')
   const [code, setCode] = useState(null)
-  const gerar = fin => { const c = String(Math.floor(100000 + Math.random() * 900000)); setCode({ c, fin }); const { outbox } = enfileirar(s, 'pedido', { tipo: 'gerar_codigo', familia: f.id, finalidade: fin }, 'COD'); set({ outbox, agenteDados: { ...A, codigos: [{ familia: f.nome, fin, c, quando: 'agora' }, ...A.codigos] } }) }
+  const digitos = t => String(t || '').replace(/\D/g, '')
+  const [tel, setTel] = useState(digitos(f.telefone).length >= 10 ? f.telefone : '')
+  const [gerando, setGerando] = useState(false)
+  const [erroCod, setErroCod] = useState('')
+  const podeGerar = CONFIG.DEMO || PAPEIS_QUE_GERAM_CODIGO.includes(s.papelEquipe)
+  const telOk = CONFIG.DEMO || digitos(tel).length >= 10
+  const gerar = async fin => {
+    setGerando(true); setErroCod('')
+    try {
+      const r = await gerarCodigoAcesso({ familiaId: f.id, telefone: tel, finalidade: fin })
+      if (!r.ok) { setErroCod(r.erro); return }
+      setCode({ c: r.codigo, fin })
+      /* O histórico no celular não guarda o número do código: ele só vale para a família. */
+      set({ agenteDados: { ...A, codigos: [{ familia: f.nome, fin, c: CONFIG.DEMO ? r.codigo : '••••••', quando: 'agora' }, ...A.codigos] } })
+    } finally { setGerando(false) }
+  }
   return (
     <>
       <button className="bk" onClick={close}><Icon n="back" size={18} />Famílias</button>
@@ -103,10 +122,18 @@ function FamiliaDet({ s, set, A, setA, id, close, toast, go }) {
           <button className="cta ghost" onClick={() => setCode(null)}>Pronto</button>
         </div>
       ) : (
-        <div className="acts" style={{ marginTop: 10 }}>
-          <button className="p" style={{ background: 'var(--card)', boxShadow: '0 1px 2px var(--line)' }} disabled={!f.celular} onClick={() => gerar('entrar')}><Icon n="phone" size={18} />Código de entrada</button>
-          <button className="p" style={{ background: 'var(--card)', boxShadow: '0 1px 2px var(--line)' }} disabled={!f.celular} onClick={() => gerar('trocar_pin')}><Icon n="lock" size={18} />Trocar PIN</button>
-        </div>
+        <>
+          {!podeGerar && <div className="box gold">Só validadora ou gestora gera código de acesso. Peça a uma delas.</div>}
+          {podeGerar && f.celular && !CONFIG.DEMO && <>
+            <label className="lbl" htmlFor="tf">Telefone da família (o mesmo que ela vai digitar no app)</label>
+            <input className="in" id="tf" inputMode="tel" autoComplete="off" placeholder="(75) 9 0000-0000" value={tel} onChange={e => { setTel(e.target.value); setErroCod('') }} />
+          </>}
+          <div className="acts" style={{ marginTop: 10 }}>
+            <button className="p" style={{ background: 'var(--card)', boxShadow: '0 1px 2px var(--line)' }} disabled={!f.celular || !podeGerar || !telOk || gerando} onClick={() => gerar('entrar')}><Icon n="phone" size={18} />{gerando ? 'Gerando...' : 'Código de entrada'}</button>
+            <button className="p" style={{ background: 'var(--card)', boxShadow: '0 1px 2px var(--line)' }} disabled={!f.celular || !podeGerar || !telOk || gerando} onClick={() => gerar('trocar_pin')}><Icon n="lock" size={18} />Trocar PIN</button>
+          </div>
+          {erroCod && <div className="box red">{erroCod}</div>}
+        </>
       )}
       <div className="sec">Responsável pelas crianças</div>
       {!troca ? <button className="cta line" onClick={() => setTroca(true)} disabled={!f.filhos}><Icon n="people" size={18} />Trocar quem recebe o bônus</button> : (
@@ -146,7 +173,7 @@ function Cadastro({ s, set, A, close, toast }) {
       <span className="lbl">Filhos (só o primeiro nome)</span>
       <div className="numin"><input value={filho} onChange={e => setFilho(e.target.value)} placeholder="Primeiro nome" style={{ fontFamily: 'inherit', fontSize: 16, textAlign: 'left' }} /><button onClick={() => { if (filho.trim()) { setD({ ...d, filhos: [...d.filhos, filho.trim().split(' ')[0]] }); setFilho('') } }} aria-label="Adicionar filho"><Icon n="plus" size={22} /></button></div>
       {d.filhos.length > 0 && <div className="chipsl">{d.filhos.map((n, i) => <span key={i} className="chip on">{n}</span>)}</div>}
-      <div className="box sand">Documentos das crianças ficam com o Instituto Vivá. Não fotografe documentos no app.</div>
+      <div className="box sand">Documentos das crianças ficam com a equipe do Raízes. Não fotografe documentos no app.</div>
       <div className="sec">Consentimento</div>
       <div className="card"><p className="lead" style={{ marginTop: 0 }}>{TERMO}</p><button className="speak" onClick={() => falar(TERMO)}><Icon n="sound" size={18} />Ler em voz alta para a pessoa</button></div>
       <button className={'opt' + (ouviu ? ' on' : '')} onClick={() => setOuviu(!ouviu)}><span className="radio" />A pessoa ouviu o termo e concordou</button>

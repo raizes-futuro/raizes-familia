@@ -15,6 +15,8 @@ Deno.serve(async req => {
   const { telefone, finalidade, familia_id } = await req.json()
   if (!telefone || !familia_id || !['entrar', 'trocar_pin'].includes(finalidade)) return Response.json({ ok: false }, { status: 400 })
   const codigo = String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000)
-  await admin.from('app_codigos_acesso').insert({ telefone, finalidade, codigo_hash: await hash(`${telefone}:${codigo}`), gerado_por: u.user.id, familia_id })
+  const { error } = await admin.from('app_codigos_acesso').insert({ telefone, finalidade, codigo_hash: await hash(`${telefone}:${codigo}`), gerado_por: u.user.id, familia_id })
+  // Se não gravou (ex.: familia_id que não existe no servidor), não devolve um código que não vai funcionar.
+  if (error) return Response.json({ ok: false, erro: 'nao_gravou' }, { status: 422 })
   return Response.json({ ok: true, codigo, expira_em_min: 30 })
 })

@@ -2,7 +2,7 @@
 export const SEED = {
   papel: null, // 'familia' | 'agente'
   familia: {
-    id: 'F-007', nome: 'Maria de Lourdes', apelido: 'Maria', iniciais: 'ML', chavePix: '(75) 9 ••••-3311', comunidade: 'Velha Boipeba',
+    id: 'F-007', nome: 'Maria de Lourdes', apelido: 'Maria', iniciais: 'ML', chavePix: '(75) 9 ••••-3311', comunidade: 'Centro',
     responsaveis: [
       { id: 'r1', nome: 'Maria de Lourdes', telefone: '(75) 9 ••••-3311', papel: 'titular', cuidaCriancas: true, voce: true },
       { id: 'r2', nome: 'Antônio Carlos', telefone: '(75) 9 ••••-8120', papel: 'responsável', cuidaCriancas: false }
@@ -44,7 +44,7 @@ export const SEED = {
   canais: { app: true, whatsapp: false, sms: true },
   consentimentos: {
     dados: { on: true, titulo: 'Meus dados de cadastro', texto: 'Nome, telefone e comunidade, para receber pelas minhas entregas.', obrigatorio: true },
-    filhos: { on: true, titulo: 'Comprovações dos meus filhos', texto: 'O Instituto Vivá confere vacina, matrícula e frequência. No app fica só se está em dia, nunca o documento.' },
+    filhos: { on: true, titulo: 'Comprovações dos meus filhos', texto: 'A equipe do Raízes confere vacina, matrícula e frequência. No app fica só se está em dia, nunca o documento.' },
     avisos: { on: true, titulo: 'Receber avisos', texto: 'Entrega validada, bônus liberado e o que falta para o próximo.' },
     fotos: { on: true, titulo: 'Fotos das entregas', texto: 'Usadas só para provar a coleta. Não aparecem para mais ninguém.' }
   },
@@ -67,10 +67,10 @@ export const SEED = {
     { id: 'g1', dia: '27', mes: 'SET', semana: 'sábado', hora: '7h às 10h', titulo: 'Mutirão de coleta', local: 'Praia da Cueira', tipo: 'mutirao', vou: false },
     { id: 'g2', dia: '28', mes: 'SET', semana: 'domingo', hora: '9h às 13h', titulo: 'Feira da comunidade', local: 'Moreré', tipo: 'feira', vou: false },
     { id: 'g3', dia: '04', mes: 'OUT', semana: 'sábado', hora: '7h às 10h', titulo: 'Mutirão de coleta', local: 'Tassimirim', tipo: 'mutirao', vou: false },
-    { id: 'g4', dia: '10', mes: 'OUT', semana: 'sexta', hora: '14h às 16h', titulo: 'Roda com o Instituto Vivá', local: 'Sede do Vivá, Velha Boipeba', tipo: 'roda', vou: false }
+    { id: 'g4', dia: '10', mes: 'OUT', semana: 'sexta', hora: '14h às 16h', titulo: 'Roda com a equipe do Raízes', local: 'Sede do projeto', tipo: 'roda', vou: false }
   ],
   pontos: [
-    { nome: 'Ponto de coleta da vila', onde: 'Velha Boipeba, perto do cais', horario: 'segunda a sábado, 7h às 12h' },
+    { nome: 'Ponto de coleta da vila', onde: 'Perto do cais', horario: 'segunda a sábado, 7h às 12h' },
     { nome: 'Ponto de Moreré', onde: 'Ao lado da feira', horario: 'terça, quinta e sábado, 8h às 11h' },
     { nome: 'Ponto de Cova da Onça', onde: 'Escola municipal', horario: 'quarta e sexta, 8h às 11h' }
   ],
@@ -80,11 +80,11 @@ export const SEED = {
   /* ---------- Modo agente ---------- */
   agenteDados: {
     familias: [
-      { id: 'F-007', nome: 'Maria de Lourdes', comunidade: 'Velha Boipeba', telefone: '(75) 9 ••••-3311', celular: true, filhos: 2, consentimento: true, saldo: 388 },
+      { id: 'F-007', nome: 'Maria de Lourdes', comunidade: 'Centro', telefone: '(75) 9 ••••-3311', celular: true, filhos: 2, consentimento: true, saldo: 388 },
       { id: 'F-012', nome: 'José Raimundo', comunidade: 'Moreré', telefone: '(75) 9 ••••-2270', celular: true, filhos: 3, consentimento: true, saldo: 512 },
       { id: 'F-015', nome: 'Ana Cláudia', comunidade: 'Cova da Onça', telefone: '', celular: false, filhos: 1, consentimento: false, saldo: 0 },
       { id: 'F-021', nome: 'Dona Cida', comunidade: 'São Sebastião', telefone: '', celular: false, filhos: 0, consentimento: true, saldo: 245 },
-      { id: 'F-024', nome: 'Raimunda Souza', comunidade: 'Velha Boipeba', telefone: '(75) 9 ••••-9054', celular: true, filhos: 2, consentimento: true, saldo: 301 }
+      { id: 'F-024', nome: 'Raimunda Souza', comunidade: 'Centro', telefone: '(75) 9 ••••-9054', celular: true, filhos: 2, consentimento: true, saldo: 301 }
     ],
     saques: [
       { id: 's1', familia: 'Dona Cida', familiaId: 'F-021', valor: 200, pedido: '23/09', status: 'pendente' },
