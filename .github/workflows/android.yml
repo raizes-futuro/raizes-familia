@@ -22,6 +22,8 @@ jobs:
           java-version: 21
 
       - name: Instalar e montar o app web
+        env:
+          VITE_DEMO: ${{ vars.VITE_DEMO }} # vazio = modo de teste; "nao" = ligado ao banco (ver BACKEND.md)
         run: |
           npm ci
           npm run build

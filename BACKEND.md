@@ -1,71 +1,74 @@
-# Ligar o backend real (o mesmo Supabase do painel e do site)
+# Ligar o app ao banco
 
-O app **não tem banco próprio**. Usa o Supabase do painel, lendo a URL e a chave pública do mesmo `supabase.json`. Hoje ele roda em **modo demonstração** (`DEMO: true` em `src/config.js`).
+O app usa o mesmo Supabase do painel. Por padrão ele sai em **modo de teste**, com dados de exemplo. Para ligar ao banco, o app é gerado com `VITE_DEMO=nao`.
 
-## Como o app respeita as regras do banco
-| Regra do banco | O que o app faz |
+**Não ligue com famílias reais antes de cumprir a lista do fim desta página.**
+
+## O que vai para o banco
+| Dado | Onde fica |
 |---|---|
-| A família existe só como código | Nome, telefone e nome dos filhos ficam só no celular. O servidor recebe o código. |
-| Arquivo fica no celular | Fotos de entrega, revisão, recibo e termo não sobem. Vai só a impressão digital (`evid_hash`, `termo_hash`). |
-| Saldo nunca é editado | O app só lê: a soma do `extrato`, a mesma da view `saldo_familia`. |
-| Consentimento antes de tudo | Toda leitura e gravação da família passa por `app_minha_familia()`, que exige consentimento ativo. Revogou ou venceu, o app mostra "cadastro não está ativo" na hora. |
-| Contestação é o único acesso anônimo | O pedido de revisão usa esse caminho, sem login, com uma chave de leitura longa gerada no celular. |
-| Coletor só registra coleta pendente | A família também: `app_registrar_coleta()` grava como `pendente` e a validação continua no painel. |
-| Cadastro de família é da validadora | O cadastro feito pela agente no app vira um pedido em `app_pedidos`; a validadora cadastra no painel, colhendo o consentimento primeiro. |
+| Nome, apelido, nome dos filhos | Só no celular |
+| Telefone | Passa pela função do servidor na entrada e não é guardado. Fica só um código embaralhado, que não dá para desfazer sem o segredo do servidor |
+| Fotos | Só no celular. Vai a impressão digital (SHA-256) |
+| Entregas, saldo, extrato, compromissos | No banco, pelo código da família |
+| Ouvidoria | No banco. A equipe não lê, só quem estiver em `app_ouvidores` |
 
-## 1. Conferir as migrações
-No SQL Editor, rode `supabase/exportar-estrutura.sql`. Ele devolve só a estrutura, sem dado de família. Confira se aparecem as 6 migrações: as tabelas, as views `saldos`, `saldo_familia`, `propostas_com_assinaturas` e `retencao_status`, e as funções `expurgar_familia`, `expurgar_vencidos` e `contestacao_por_chave`.
+Autorização retirada ou vencida corta o acesso: na próxima atualização os dados somem da tela.
 
-## 2. Acrescentar o complemento
-Rode `supabase/schema-complemento.sql`, primeiro num branch de teste. Ele foi testado num Postgres com as tabelas descritas: grava coleta pendente sem duplicar no reenvio, devolve o resumo e corta o acesso quando o consentimento é revogado. Pode ser rodado de novo sem erro.
-
-O que ele cria:
-- `id_local` em `coletas` (única coluna nova numa tabela existente);
-- `app_acesso_familia`: liga o login ao código da família. As tabelas `app_` que citam família são apagadas junto quando a família é apagada no expurgo;
-- `app_familia_resumo()` e `app_registrar_coleta()`, liberadas só para usuários logados;
-- as tabelas das funções que o painel não tem: códigos da agente, ouvidoria (com `app_ouvidores`, fora de `papeis`), pesquisa, agenda, preferências, avisos e pedidos.
-
-## 3. Pontos para conferir no Table Editor
-Marcados com `CONFIRMAR` em `src/lib/mapa.js`:
-- a coluna de `contestacoes` que aponta a coleta contestada (o app usa `coleta_id`);
-- os valores de `condicoes.status` (o app trata `ok` e `cumprida` como em dia);
-- se `coletas.signature` ou `geo_lat/lng` são obrigatórios. O app da família não manda localização nem assinatura;
-- de onde vem o código de coletor que o `campo.html` usa.
-
-## 4. Login e funções
-1. Authentication > Providers > Phone: ligue e configure um provedor de SMS.
-2. **Primeira entrada sempre com a agente:** a validadora ou gestora gera o código no app (`gerar-codigo`); a família entra com ele (`entrar-com-codigo`), e é aí que o login fica ligado ao código da família. Depois disso, a família pode entrar por SMS.
-3. Publique as funções:
+## 1. Testar no computador
 ```bash
-supabase functions deploy entrar-com-codigo
-supabase functions deploy validar-troca-pin
-supabase functions deploy gerar-codigo
-supabase functions deploy enviar-aviso
-supabase secrets set WHATSAPP_TOKEN=... WHATSAPP_PHONE_ID=... WHATSAPP_TEMPLATE=aviso_raizes
+npm install
+npm test
 ```
-4. Mude `DEMO` para `false` em `src/config.js`.
+Cria um Postgres local com as migrações do painel (pasta `raizes-do-futuro-mvp`, dois níveis acima, ou `RAIZES_PAINEL`) e confere regras de acesso, códigos e envios. O login e a API do Supabase são imitados: o passo 2 continua necessário.
 
-**Ainda em demonstração no modo agente:** a lista de famílias, o saldo por família e o código gerado na tela. O próximo passo é ler esses dados do painel e chamar `gerar-codigo`.
+## 2. Testar num projeto Supabase separado
+1. Crie um projeto novo, só de teste, na região São Paulo.
+2. No SQL Editor, rode nesta ordem, do repositório do painel: `supabase/schema.sql`, as migrações `01` a `07` e a `09`. Depois, deste repositório, `supabase/schema-complemento.sql`.
+3. Publique as funções e crie o segredo (mínimo de 32 caracteres):
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref ID_DO_PROJETO_DE_TESTE
+   npx supabase secrets set FAMILIA_SEGREDO=COLE_AQUI_UM_TEXTO_ALEATORIO
+   npx supabase functions deploy
+   ```
+   O segredo fica só no Supabase. **Se ele for trocado, todas as famílias precisam de um código de entrada novo.**
+4. Crie um usuário em Authentication > Users e dê a ele o papel `validador` na tabela `papeis`.
+5. No painel ligado ao mesmo projeto de teste, cadastre uma família inventada com autorização.
+6. Crie `.env.local` (não vai para o git) e rode `npm run dev`:
+   ```
+   VITE_DEMO=nao
+   VITE_SUPABASE_URL=https://ID_DO_PROJETO_DE_TESTE.supabase.co
+   VITE_SUPABASE_ANON_KEY=chave pública (anon) do projeto de teste
+   ```
 
-## O que falta no site
-- **Página de privacidade pública:** copie `loja/privacidade.html` para `public/privacidade.html` do site. O Play Console exige essa URL.
-- **Link de download:** quando o teste fechado for aprovado, coloque o link de participação na página de contato e no rodapé.
+Roteiro: entrar em "Sou da equipe", gerar um código, entrar como família em outro navegador, registrar entrega sem internet, validar no painel, pedir revisão e responder, pedir saque e encerrar, retirar a autorização e ver os dados sumirem.
 
-## 5. O que já está ligado no código
-- **Entrar:** SMS (`auth.signInWithOtp` e `verifyOtp`) ou código da agente (`entrar-com-codigo`), em `src/lib/api.js`. Equipe vem de `papeis`; família, de `app_acesso_familia`.
-- **Dados reais:** `carregarDoServidor()` chama `app_familia_resumo()` e troca os dados de exemplo pelos da família assim que ela entra com internet.
-- **Fila offline:** `src/lib/extras.js` (`useSync`). Guarda no celular cada entrega, revisão, relato da ouvidoria, resposta da pesquisa, pedido e confirmação de saque, e envia quando houver internet, tentando de novo a cada 20 s. O campo `id_local` evita duplicar no banco quando um envio é repetido.
-- **Fotos:** reduzidas a no máximo 1024 px e guardadas só no celular. A impressão digital SHA-256 completa vai em `coletas.evid_hash`.
-- **Avisos no celular:** notificações locais (`@capacitor/local-notifications`). Para notificação push com o app fechado vinda do servidor, adicione o Firebase Cloud Messaging (`@capacitor/push-notifications`, com o arquivo `google-services.json`) e chame-o em `enviar-aviso`.
-- **Extrato em PDF:** gerado no celular (`jspdf`) e compartilhado pelo sistema (`@capacitor/share`).
+## 3. Produção
+Os mesmos passos 2.2 (só o complemento; as migrações do painel já estão lá) e 2.3, no projeto de produção. Gere o app com `VITE_DEMO=nao` e sem as outras duas variáveis: ele lê o endereço do `supabase.json` do site. No GitHub Actions, crie a variável `VITE_DEMO` em Settings > Secrets and variables > Actions > Variables.
 
-## 6. Carteira real e saque Pix: desligado
-`CARTEIRA_REAL: false` e `src/lib/wallet.js`. Só ligue depois de:
-1. publicar o app numa **conta de Organização** da Play Store;
-2. integrar a carteira Decaf numa função do servidor (o app nunca guarda chave privada);
-3. refazer a declaração de recursos financeiros e a segurança dos dados no Play Console.
+## Quem pode o quê
+| | Coletor | Validador e gestor | Família |
+|---|---|---|---|
+| Ver a lista de famílias (código e saldo) | sim | sim | não |
+| Registrar entrega (sempre pendente) | de qualquer família autorizada | de qualquer família autorizada | só a própria |
+| Gerar código de acesso | não | sim | não |
+| Ver e encerrar pedidos | não | sim | só criar |
 
-## 7. Antes de usar com famílias reais
-- Revise `schema-complemento.sql` e as regras das tabelas do painel com quem cuida da infraestrutura. As regras de acesso são o que protege os dados das crianças.
-- Atualize a seção de segurança dos dados: o app passa a coletar o telefone (login) e a mostrar o histórico financeiro. Fotos e nomes continuam só no celular.
-- Defina quem responde a ouvidoria, fora da equipe de campo.
+O código vale 30 minutos, uma vez, e para de valer depois de 5 erros.
+
+## O que ainda não existe
+- **Saque pelo app e carteira:** `src/lib/wallet.js` continua desligado.
+- **Baixa automática no saque assistido:** o app registra a entrega do dinheiro, mas o saldo só baixa quando a retirada é lançada no painel.
+- **WhatsApp e SMS:** exigiriam guardar o telefone.
+- **Aviso com o app fechado:** exige Firebase.
+- **Valor por entrega:** o banco guarda o valor no extrato, não na entrega. O app mostra "Validada" e o dinheiro no extrato.
+- **Tela para cadastrar agenda, enviar avisos e ler a ouvidoria:** por enquanto, pelo Supabase.
+
+## Antes de usar com famílias reais
+- [ ] Roteiro do passo 2 feito num projeto de teste.
+- [ ] Política de privacidade atualizada e publicada. A atual diz que nada sai do celular, o que deixa de ser verdade.
+- [ ] Termo de consentimento das famílias cobrindo o uso do app.
+- [ ] Segurança dos dados refeita no Play Console.
+- [ ] Alguém de fora da equipe de campo cadastrado em `app_ouvidores`.
+- [ ] Contatos reais em `src/config.js`.

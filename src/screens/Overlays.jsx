@@ -5,8 +5,9 @@ import FotoInput from '../components/FotoInput.jsx'
 import { CONFIG } from '../config.js'
 import { brl, kg, useOnline } from '../lib/core.js'
 import { enfileirar } from '../lib/extras.js'
-import { novaChave } from '../lib/api.js'
-import { resumo } from './Tabs.jsx'
+import { novaChave, novoIdBanco } from '../lib/api.js'
+import { meses, resumo } from '../lib/periodo.js'
+import Lugar, { MATERIAIS } from '../components/Lugar.jsx'
 
 const Back = ({ onClick, label = 'Voltar' }) => <button className="bk" onClick={onClick}><Icon n="back" size={18} />{label}</button>
 
@@ -88,11 +89,11 @@ export function EntregaSheet({ s, set, id, close, toast }) {
         <p className="lead">Uma pessoa da equipe olha de novo, com calma. Nada muda na sua conta enquanto isso.</p>
         {motivos.map(m => <button key={m} className={'opt' + (motivo === m ? ' on' : '')} onClick={() => setMotivo(m)} aria-pressed={motivo === m}><span className="radio" />{m}</button>)}
         <label className="lbl" htmlFor="ct">Quer contar mais? (opcional)</label>
-        <textarea id="ct" className="in" value={txt} onChange={ev => setTxt(ev.target.value)} placeholder="Ex.: entreguei junto com minha vizinha às 9h" />
+        <textarea id="ct" className="in" value={txt} onChange={ev => setTxt(ev.target.value)} maxLength={300} placeholder="Ex.: entreguei junto com minha vizinha às 9h" />
         <span className="lbl">Tem uma foto que ajuda? (opcional)</span>
         <FotoInput value={foto} onChange={setFoto} rotulo="Ex.: a sacola, a balança ou o recibo do ponto" />
         <button className="cta" disabled={!motivo} onClick={() => {
-          const { item, outbox } = enfileirar(s, 'revisao', { entrega: id, motivo, texto: txt, foto: foto && foto.data, chave: novaChave() }, 'REV')
+          const { item, outbox } = enfileirar(s, 'revisao', { entrega: id, motivo, texto: txt, foto: foto && foto.data, chave: novaChave(), idBanco: novoIdBanco(), desc: `${kg(e.kg)} de ${e.material}, ${e.data}` }, 'REV')
           set({ outbox, contestacoes: [...s.contestacoes, { id: item.id, entrega: id, protocolo: item.protocolo, chave: item.payload.chave, motivo, texto: txt, quando: 'agora', status: 'em análise', linha: [{ quando: 'agora', txt: 'Pedido enviado' }] }] })
           close(); toast(`Pedido enviado. Protocolo ${item.protocolo}. Resposta em até 3 dias.`)
         }}>Enviar pedido</button>
@@ -108,12 +109,13 @@ export function EntregaSheet({ s, set, id, close, toast }) {
       {e.fila && <div className="box aviso">Esta entrega está guardada no celular e vai ser enviada quando tiver internet.</div>}
       {e.status === 'recusada' && !c && <div className="box red"><b>Por que foi recusada:</b> {e.motivo}</div>}
       {c && c.status !== 'decidida' && <div className="box aviso"><b>Revisão pedida:</b> {c.motivo}. A equipe responde em até 3 dias. Protocolo {c.protocolo}.</div>}
-      {c && c.status === 'decidida' && <div className={'box ' + (c.resultado === 'aceita' ? 'green' : 'nota')}><b>Revisão {c.resultado === 'aceita' ? 'aceita' : 'não aceita'}:</b> {c.decisao} <br /><small>Quem decidiu: {c.quem}</small></div>}
+      {c && c.status === 'decidida' && <div className={'box ' + (c.resultado === 'aceita' ? 'green' : 'nota')}><b>{c.resultado === 'respondida' ? 'Resposta da equipe' : c.resultado === 'aceita' ? 'Revisão aceita' : 'Revisão não aceita'}:</b> {c.decisao} <br /><small>Quem decidiu: {c.quem}</small></div>}
       {e.status === 'conferindo' && <div className="box aviso">A equipe está conferindo esta entrega. Costuma levar até 2 dias.</div>}
       <div className="kv"><span>Peso conferido</span><b>{kg(e.kg)}</b></div>
       <div className="kv"><span>Validado por</span><b>{e.validador || 'em andamento'}</b></div>
-      <div className="kv"><span>Você recebeu</span><b className={e.status === 'validada' ? 'c-work' : ''}>{e.status === 'validada' ? '+' + brl(e.valor) : 'ainda não'}</b></div>
+      <div className="kv"><span>Você recebeu</span><b className={e.status === 'validada' ? 'c-work' : ''}>{e.status !== 'validada' ? 'ainda não' : e.valor == null ? 'veja no extrato' : '+' + brl(e.valor)}</b></div>
       {e.status === 'validada' && <div className="box nota">Sua parte é 60% do que esta entrega gerou quando o relatório foi vendido. Os outros 40% vão para o bônus das crianças e para a operação.</div>}
+      {e.naoFoi && <div className="box red">O servidor não aceitou esta entrega. Veja o aviso na tela Início.</div>}
       {!c && e.status !== 'conferindo' && <button className="cta line" onClick={() => setModo('contestar')}><Icon n="flag" size={18} />Não concordo</button>}
       <button className="cta ghost" onClick={close}>Fechar</button>
     </>
@@ -126,13 +128,14 @@ export function Avisos({ s, set, close }) {
   const ic = { ok: 'check', atencao: 'clock', bonus: 'gift', agenda: 'pin' }
   return (
     <>
-      <Back onClick={() => { set({ avisos: s.avisos.map(a => ({ ...a, lido: true })) }); close() }} />
+      <Back onClick={() => { set({ avisos: s.avisos.map(a => ({ ...a, lido: true })), avisosLidos: Object.fromEntries(s.avisos.map(a => [a.id, true])) }); close() }} />
       <h1 className="h1">Avisos</h1>
-      <p className="lead">Também chegam por mensagem no seu celular, se você autorizou.</p>
+      <p className="lead">{CONFIG.DEMO ? 'Também chegam por mensagem no seu celular, se você autorizou.' : 'Recados da equipe para a sua família.'}</p>
       <div className="card" style={{ padding: '4px 16px' }}>
+        {!s.avisos.length && <p className="lead" style={{ padding: '10px 0' }}>Nenhum aviso por enquanto.</p>}
         {s.avisos.map(a => (
           <div className="li" key={a.id} style={{ alignItems: 'flex-start' }}>
-            <span className={'icb ' + cor[a.tipo]}><Icon n={ic[a.tipo]} /></span>
+            <span className={'icb ' + (cor[a.tipo] || 'g-gray')}><Icon n={ic[a.tipo] || 'bell'} /></span>
             <span className="t">{a.titulo}{!a.lido && <span className="demo" style={{ marginLeft: 8, padding: '2px 7px' }}>novo</span>}<small style={{ fontSize: 'calc(13.5px * var(--z))' }}>{a.texto}</small><small>{a.quando}</small></span>
           </div>
         ))}
@@ -144,11 +147,16 @@ export function Avisos({ s, set, close }) {
 /* ---------- Privacidade e autorizações ---------- */
 export function Privacidade({ s, set, close, toast }) {
   const [confirma, setConfirma] = useState(null)
+  /* A equipe precisa saber: a mudança vai como pedido, e é ela que aplica no painel. */
+  const mudar = (k, on) => {
+    const { outbox } = enfileirar(s, 'pedido', { tipo: 'autorizacao', autorizacao: k, ligada: on }, 'AUT')
+    set({ outbox, consentimentos: { ...s.consentimentos, [k]: { ...s.consentimentos[k], on } } })
+  }
   const tog = k => {
     const c = s.consentimentos[k]
     if (c.obrigatorio) { toast('Este é necessário para você receber. Para sair do programa, fale com a agente.'); return }
     if (c.on) { setConfirma(k); return }
-    set({ consentimentos: { ...s.consentimentos, [k]: { ...c, on: true } } })
+    mudar(k, true)
   }
   return (
     <>
@@ -171,7 +179,7 @@ export function Privacidade({ s, set, close, toast }) {
           {confirma === 'fotos' && ' Sem a foto, as próximas entregas precisam ser conferidas pessoalmente pela agente.'}
           <div className="acts" style={{ marginTop: 12 }}>
             <button onClick={() => setConfirma(null)}>Manter</button>
-            <button className="sair" onClick={() => { set({ consentimentos: { ...s.consentimentos, [confirma]: { ...s.consentimentos[confirma], on: false } } }); setConfirma(null); toast('Autorização desligada.') }}>Desligar</button>
+            <button className="sair" onClick={() => { mudar(confirma, false); setConfirma(null); toast('Autorização desligada. A equipe vai ser avisada.') }}>Desligar</button>
           </div>
         </div>
       )}
@@ -183,7 +191,7 @@ export function Privacidade({ s, set, close, toast }) {
         <div className="kv"><span>Público na blockchain</span><b>só totais, nunca dados pessoais</b></div>
       </div>
       <button className="cta line" onClick={() => window.open(CONFIG.politicaUrl, '_blank')}>Ler a política de privacidade</button>
-      <button className="cta danger" onClick={() => toast(`Pedido registrado. A agente ${CONFIG.agente.nome} entra em contato para apagar seus dados.`)}>Pedir para apagar meus dados</button>
+      <button className="cta danger" onClick={() => { if (!confirm('Enviar o pedido para apagar seus dados? A equipe fala com você antes de apagar.')) return; const { outbox, item } = enfileirar(s, 'exclusao', {}, 'EXC'); set({ outbox }); toast(`Pedido registrado. Protocolo ${item.protocolo}.`) }}>Pedir para apagar meus dados</button>
     </>
   )
 }
@@ -195,7 +203,7 @@ export function Porque({ s, close }) {
     <>
       <Back onClick={close} />
       <h1 className="h1">Como seu dinheiro é calculado</h1>
-      <p className="lead">Sem letra miúda.</p>
+      <p className="lead">{CONFIG.DEMO ? 'Sem letra miúda.' : `Valores de ${meses()[0].nome}.`}</p>
       <div className="card">
         <b>Pelo seu trabalho: {brl(r.coleta)}</b>
         <p className="lead">Quando o material que você entregou é validado, ele vira um relatório vendido para empresas e turistas. De cada venda, <b>60% vai direto para quem coletou</b>, sem condição nenhuma.</p>
@@ -219,21 +227,19 @@ export function Agente({ s, set, close, toast }) {
   return (
     <>
       <Back onClick={close} />
-      <div className="av" style={{ width: 64, height: 64, fontSize: 22, marginTop: 8 }}>{CONFIG.agente.nome[0]}</div>
-      <h1 className="h1">Falar com a {CONFIG.agente.nome}</h1>
-      <p className="lead">{CONFIG.agente.papel}. Ela ajuda com entregas, bônus, saque e acesso ao app.</p>
+      <div className="av" style={{ width: 64, height: 64, fontSize: 22, marginTop: 8 }}>{CONFIG.DEMO ? CONFIG.agente.nome[0] : 'A'}</div>
+      <h1 className="h1">Falar com a {CONFIG.DEMO ? CONFIG.agente.nome : 'agente'}</h1>
+      <p className="lead">{CONFIG.DEMO ? CONFIG.agente.papel : 'Agente do Raízes do Futuro'}. Ela ajuda com entregas, bônus, saque e acesso ao app.</p>
       {wa && <button className="cta" onClick={() => window.open(`https://wa.me/${wa}`, '_blank')}><Icon n="chat" size={18} />Mandar mensagem no WhatsApp</button>}
       {CONFIG.telefoneSuporte && <button className="cta line" onClick={() => window.open(`tel:${CONFIG.telefoneSuporte.replace(/\D/g, '')}`)}><Icon n="phone" size={18} />Ligar {CONFIG.telefoneSuporte}</button>}
       <button className="cta line" onClick={() => { const { outbox } = enfileirar(s, 'pedido', { tipo: 'saque_assistido' }, 'SAQ'); set({ outbox }); close(); toast('Pedido de saque assistido enviado.') }}><Icon n="pix" size={18} />Quero sacar com a ajuda dela</button>
-      <button className={'cta ' + (wa ? 'ghost' : '')} onClick={() => { const { outbox } = enfileirar(s, 'pedido', { tipo: 'contato_agente' }, 'AGE'); set({ outbox }); close(); toast(`Pedido enviado. A ${CONFIG.agente.nome} vai te procurar em até 1 dia.`) }}><Icon n="people" size={18} />Pedir que ela me procure</button>
+      <button className={'cta ' + (wa ? 'ghost' : '')} onClick={() => { const { outbox } = enfileirar(s, 'pedido', { tipo: 'contato_agente' }, 'AGE'); set({ outbox }); close(); toast(`Pedido enviado. A ${CONFIG.DEMO ? CONFIG.agente.nome : 'agente'} vai te procurar em até 1 dia.`) }}><Icon n="people" size={18} />Pedir que ela me procure</button>
       <div className="box aviso" style={{ marginTop: 18 }}><b>Cuidado com golpes.</b> A agente nunca pede seu PIN nem pede para você transferir dinheiro.</div>
     </>
   )
 }
 
 /* ---------- Registrar entrega com foto ---------- */
-const PONTOS = ['Praia da Cueira', 'Tassimirim', 'Moreré', 'Boca da Barra', 'Bainema', 'Ponto de coleta da vila']
-const MATERIAIS = ['PET', 'Alumínio', 'Vidro', 'Misto', 'Rejeito de praia']
 export function NovaEntrega({ s, set, close, go, toast }) {
   const online = useOnline()
   const [foto, setFoto] = useState(null)
@@ -242,7 +248,7 @@ export function NovaEntrega({ s, set, close, go, toast }) {
   const [local, setLocal] = useState('')
   const [ok, setOk] = useState(false)
   const p = parseFloat(String(peso).replace(',', '.')) || 0
-  const pronto = foto && mat && p > 0 && local
+  const pronto = foto && mat && p > 0 && p <= 500 && local.trim().length > 1
   const step = d => setPeso(String(Math.max(0, +(p + d).toFixed(1))).replace('.', ','))
   if (ok) return (
     <div className="center">
@@ -271,12 +277,12 @@ export function NovaEntrega({ s, set, close, go, toast }) {
       <div className="numin"><button onClick={() => step(-0.5)} aria-label="Menos meio quilo">−</button><input inputMode="decimal" value={peso} onChange={e => setPeso(e.target.value.replace(/[^0-9,.]/g, ''))} placeholder="0,0" aria-label="Peso em quilos" /><button onClick={() => step(0.5)} aria-label="Mais meio quilo">+</button></div>
       <p className="c-muted" style={{ fontSize: 'calc(12.5px * var(--z))', marginTop: 8 }}>Use o peso da balança do ponto. A equipe confere depois.</p>
       <span className="lbl">4. Onde você coletou</span>
-      <div className="chipsl">{PONTOS.map(l => <button key={l} className={'chip' + (local === l ? ' on' : '')} onClick={() => setLocal(l)} aria-pressed={local === l}><Icon n="pin" size={14} /> {l}</button>)}</div>
+      <Lugar value={local} onChange={setLocal} usados={s.entregas.map(e => e.local)} />
       {!online && <div className="box aviso">Sem internet agora. Pode registrar: a entrega fica guardada e é enviada depois.</div>}
       <button className="cta" disabled={!pronto} onClick={() => {
         const hoje = new Date(); const d = String(hoje.getDate()).padStart(2, '0') + '/' + String(hoje.getMonth() + 1).padStart(2, '0')
-        const { item, outbox } = enfileirar(s, 'entrega', { material: mat, kg: p, local, hash: foto.hash, foto: foto.data, familiaId: s.familia.id }, 'ENT')
-        set({ outbox, entregas: [{ id: item.id, data: d, mes: hoje.getMonth() + 1, material: mat, kg: p, local, valor: 0, status: 'conferindo', validador: '', hash: foto.hash, foto: foto.data, fila: true }, ...s.entregas] })
+        const { item, outbox } = enfileirar(s, 'entrega', { material: mat, kg: p, local: local.trim(), hash: foto.hash, foto: foto.data }, 'ENT')
+        set({ outbox, entregas: [{ id: item.id, data: d, mes: hoje.getMonth() + 1, ano: hoje.getFullYear(), material: mat, kg: p, local: local.trim(), valor: 0, status: 'conferindo', validador: '', hash: foto.hash, foto: foto.data, fila: true }, ...s.entregas] })
         setOk(true)
       }}>{pronto ? 'Enviar entrega' : 'Complete os 4 passos'}</button>
     </>

@@ -120,4 +120,4 @@ Em `src/data.js`: são os dados de exemplo. Se quiser demonstrar com os números
 ---
 
 ## 8. Ligar o backend real
-Siga `BACKEND.md` (Supabase, SMS, WhatsApp e funções do servidor). Ao ligar, refaça a seção de Segurança dos dados no Play Console e atualize a política de privacidade antes de enviar a nova versão.
+Siga `BACKEND.md` (banco, funções do servidor e a lista do que precisa estar pronto antes). Ao ligar, refaça a seção de Segurança dos dados no Play Console e atualize a política de privacidade antes de enviar a nova versão.

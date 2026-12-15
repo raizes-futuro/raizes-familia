@@ -1,28 +1,16 @@
-// Envia um aviso pelos canais que a pessoa escolheu: no app (tabela avisos + notificação push),
-// WhatsApp (WhatsApp Business Cloud API, com modelo de mensagem aprovado) e SMS.
-// Chame a partir de gatilhos do banco (ex.: entrega validada) ou do painel da equipe.
-import { createClient } from 'npm:@supabase/supabase-js@2'
+// Validadora ou gestora manda um aviso para os celulares de uma família. Aparece na tela Avisos do app.
+// WhatsApp e SMS ficaram de fora: exigiriam guardar o telefone, e o banco não guarda.
+import { admin, papelDe, quemChama, responder, servir } from '../_compartilhado/base.ts'
 
-const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
-const WA_TOKEN = Deno.env.get('WHATSAPP_TOKEN')          // token da Meta (WhatsApp Business)
-const WA_PHONE_ID = Deno.env.get('WHATSAPP_PHONE_ID')    // id do número remetente
-const WA_TEMPLATE = Deno.env.get('WHATSAPP_TEMPLATE') ?? 'aviso_raizes' // modelo aprovado, com 2 variáveis
-
-Deno.serve(async req => {
-  const { user_id, titulo, texto, tipo } = await req.json()
-  await admin.from('app_avisos').insert({ user_id, titulo, texto, tipo })
-  const { data: pref } = await admin.from('app_preferencias_aviso').select('*').eq('user_id', user_id).maybeSingle()
-
-  if (pref?.whatsapp && pref.telefone && WA_TOKEN && WA_PHONE_ID) {
-    await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${WA_TOKEN}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        messaging_product: 'whatsapp', to: pref.telefone.replace(/\D/g, ''), type: 'template',
-        template: { name: WA_TEMPLATE, language: { code: 'pt_BR' }, components: [{ type: 'body', parameters: [{ type: 'text', text: titulo }, { type: 'text', text: texto }] }] }
-      })
-    })
-  }
-  // SMS e push (Firebase Cloud Messaging) entram aqui do mesmo jeito, com o provedor escolhido.
-  return Response.json({ ok: true })
+servir(async req => {
+  const user = await quemChama(req)
+  if (!user) return responder({ ok: false }, 401)
+  if (!['validador', 'gestor'].includes(await papelDe(user.id) ?? '')) return responder({ ok: false }, 403)
+  const { familia_id, titulo, texto, tipo } = await req.json().catch(() => ({}))
+  if (!familia_id || !titulo || String(titulo).length > 80 || String(texto ?? '').length > 400) return responder({ ok: false }, 400)
+  const { data: logins } = await admin.from('app_acesso_familia').select('user_id').eq('familia_id', familia_id).eq('ativo', true)
+  if (!logins?.length) return responder({ ok: false, erro: 'sem_app' }, 422)
+  const { error } = await admin.from('app_avisos').insert(logins.map(l => ({ user_id: l.user_id, titulo, texto, tipo: tipo ?? 'ok' })))
+  if (error) throw new Error(error.message)
+  return responder({ ok: true, enviados: logins.length })
 })

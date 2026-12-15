@@ -1,19 +1,21 @@
 /*
  * Configuração do piloto.
  *
- * DEMO = true: tudo funciona com dados de exemplo guardados no celular. Nenhum dinheiro se move.
- * Para ligar o backend real (o mesmo Supabase do painel), confira src/lib/mapa.js e mude DEMO para false.
+ * DEMO (padrão): tudo funciona com dados de exemplo guardados no celular. Nenhum dinheiro se move.
+ * Para usar o banco de verdade, gere o app com VITE_DEMO=nao. O passo a passo está em BACKEND.md.
  *
  * Carteira real e saque Pix (CARTEIRA_REAL) só podem ser ligados depois que o app estiver
  * numa conta de desenvolvedor de Organização na Play Store e a integração com a Decaf estiver pronta.
  */
+const env = import.meta.env || {}
 export const CONFIG = {
-  DEMO: true,
+  DEMO: env.VITE_DEMO !== 'nao',
 
   /* Backend (Supabase) */
-  /* Vazio = lê do supabase.json do site (o mesmo do painel). Veja src/lib/mapa.js. */
-  supabaseUrl: '',
-  supabaseAnonKey: '',
+  /* Vazio = usa o mesmo banco do painel (supabaseJson). Preencha as variáveis para apontar para o banco de teste. */
+  supabaseUrl: env.VITE_SUPABASE_URL || '',
+  supabaseAnonKey: env.VITE_SUPABASE_ANON_KEY || '',
+  supabaseJson: 'https://raizes-do-futuro-mvp.vercel.app/supabase.json',
 
   /* Dinheiro */
   SAQUE_NO_APP: false,     // true mostra o saque simulado no app (use só em conta de Organização)
@@ -29,7 +31,7 @@ export const CONFIG = {
 
   /* Entrada */
   /* false = só entra com o código da agente (de graça). true = mostra também "Código por SMS",
-     que exige um provedor de SMS pago ligado no Supabase (Authentication > Providers > Phone). */
+     só no modo de teste: o SMS de verdade exigiria guardar o telefone, e o banco não guarda. */
   SMS_LOGIN: false,
 
   /* Modo demonstração */

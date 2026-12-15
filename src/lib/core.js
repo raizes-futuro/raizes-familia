@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
-import { SEED } from '../data.js'
+import { CONFIG } from '../config.js'
+import { SEED as EXEMPLO, VAZIO } from '../data.js'
 
-const KEY = 'raizes-familia-v1'
+/* O app ligado ao banco começa vazio e guarda em outra gaveta: nunca mistura exemplo com dado real. */
+const SEED = CONFIG.DEMO ? EXEMPLO : VAZIO
+const KEY = CONFIG.DEMO ? 'raizes-familia-v1' : 'raizes-familia-real-v1'
 
 export function loadState() {
   try { const raw = localStorage.getItem(KEY); if (raw) return { ...structuredClone(SEED), ...JSON.parse(raw) } } catch (e) { /* sem armazenamento */ }
