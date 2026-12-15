@@ -11,7 +11,7 @@ O Google exige que **apps de produtos e serviços financeiros sejam publicados p
 **O caminho recomendado tem duas trilhas em paralelo:**
 
 1. **Agora, na sua conta pessoal:** publique esta versão de demonstração em **teste fechado**, com o saque pelo app desligado (`SAQUE_NO_APP: false`, que já é o padrão). Ela mostra o acompanhamento: entregas, filhos, avisos, revisão e privacidade. O saque aparece como "Sacar com a agente".
-2. **Ao mesmo tempo:** abra uma conta de **Organização** em nome do Instituto Vivá, ou do CNPJ próprio do projeto quando existir. Ela exige um número D-U-N-S (gratuito, pedido pelo próprio Play Console) e verificação de documentos. A versão com dinheiro real só vai para a loja por essa conta.
+2. **Ao mesmo tempo:** abra uma conta de **Organização** em nome do CNPJ do projeto, quando existir. Ela exige um número D-U-N-S (gratuito, pedido pelo próprio Play Console) e verificação de documentos. A versão com dinheiro real só vai para a loja por essa conta.
 
 > Mesmo em modo de demonstração, o Google pode considerar que o app tem recursos financeiros. Se a revisão pedir, a saída é migrar para a conta de Organização. Não tente contornar a declaração.
 
@@ -101,7 +101,7 @@ Para testar sem gerar nada: rode `npm run dev` e abra o endereço no navegador d
 
 ## 6. Os 12 testadores por 14 dias
 
-- **Quem pode entrar:** a equipe do projeto, o Instituto Vivá, as famílias do piloto que têm Android e conta Google, e parceiros. A equipe do Vivá pode ajudar as famílias a criar a conta e aceitar o convite.
+- **Quem pode entrar:** a equipe do projeto, as famílias do piloto que têm Android e conta Google, e parceiros. A equipe do projeto pode ajudar as famílias a criar a conta e aceitar o convite.
 - **Na prática:** o teste precisa de 12 pessoas inscritas o tempo todo durante 14 dias. Quem sai antes não conta. Convide umas 15 para ter folga.
 - **Registre as observações.** No pedido de acesso à produção, o Google pergunta como foi o teste, o que você mudou com base nas opiniões e por que o app está pronto. Uma planilha simples com data, quem testou, o que achou e o que foi ajustado resolve.
 - **Famílias sem conta Google ou com celular antigo:** instale o `.apk` direto no celular (ele sai do GitHub Actions). Não conta para os 12, mas serve para o piloto em campo.
@@ -111,7 +111,7 @@ Para testar sem gerar nada: rode `npm run dev` e abra o endereço no navegador d
 ## 7. O que ajustar antes de mostrar às famílias
 
 Em `src/config.js`:
-- `agente.nome`: o nome da agente real do Vivá. "Rose" é um exemplo.
+- `agente.nome`: o nome da agente real do Raízes. "Rose" é um exemplo.
 - `whatsappAgente` e `telefoneSuporte`: os contatos reais. Sem eles, os botões ficam escondidos.
 - `politicaUrl`: a URL publicada da política.
 

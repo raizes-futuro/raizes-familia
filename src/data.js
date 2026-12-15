@@ -12,15 +12,15 @@ export const SEED = {
   saldo: 388,
   mes: 'setembro',
   entregas: [
-    { id: 'e1', data: '24/09', mes: 9, material: 'PET', kg: 18.6, local: 'Praia da Cueira', valor: 98.4, status: 'validada', validador: 'DeTrash', hash: '9f3a…c21e' },
+    { id: 'e1', data: '24/09', mes: 9, material: 'PET', kg: 18.6, local: 'Praia da Cueira', valor: 98.4, status: 'validada', validador: 'Equipe do Raízes', hash: '9f3a…c21e' },
     { id: 'e2', data: '23/09', mes: 9, material: 'Misto', kg: 7.2, local: 'Cueira', valor: 0, status: 'conferindo', validador: '', hash: 'b71d…0a93' },
-    { id: 'e3', data: '19/09', mes: 9, material: 'Vidro', kg: 21.0, local: 'Moreré', valor: 84, status: 'validada', validador: 'DeTrash', hash: 'c02e…8f11' },
+    { id: 'e3', data: '19/09', mes: 9, material: 'Vidro', kg: 21.0, local: 'Moreré', valor: 84, status: 'validada', validador: 'Equipe do Raízes', hash: 'c02e…8f11' },
     { id: 'e4', data: '15/09', mes: 9, material: 'Alumínio', kg: 3.1, local: 'Tassimirim', valor: 0, status: 'recusada', motivo: 'A foto parece igual à de uma entrega anterior.', validador: 'Conferência da equipe', hash: 'a41c…77d0' },
-    { id: 'e5', data: '12/09', mes: 9, material: 'Alumínio', kg: 9.4, local: 'Tassimirim', valor: 75.6, status: 'validada', validador: 'DeTrash', hash: 'd8e2…41b7' },
-    { id: 'e6', data: '05/09', mes: 9, material: 'PET', kg: 13.0, local: 'Boca da Barra', valor: 70, status: 'validada', validador: 'DeTrash', hash: 'e5a0…9c34' },
-    { id: 'e7', data: '28/08', mes: 8, material: 'PET', kg: 16.2, local: 'Cueira', valor: 85.2, status: 'validada', validador: 'DeTrash', hash: 'f1b3…2d90', revisada: true },
-    { id: 'e8', data: '20/08', mes: 8, material: 'Vidro', kg: 25.4, local: 'Moreré', valor: 101.6, status: 'validada', validador: 'DeTrash', hash: '07ac…e412' },
-    { id: 'e9', data: '09/08', mes: 8, material: 'Alumínio', kg: 8.8, local: 'Tassimirim', valor: 70.4, status: 'validada', validador: 'DeTrash', hash: '3c5d…18aa' }
+    { id: 'e5', data: '12/09', mes: 9, material: 'Alumínio', kg: 9.4, local: 'Tassimirim', valor: 75.6, status: 'validada', validador: 'Equipe do Raízes', hash: 'd8e2…41b7' },
+    { id: 'e6', data: '05/09', mes: 9, material: 'PET', kg: 13.0, local: 'Boca da Barra', valor: 70, status: 'validada', validador: 'Equipe do Raízes', hash: 'e5a0…9c34' },
+    { id: 'e7', data: '28/08', mes: 8, material: 'PET', kg: 16.2, local: 'Cueira', valor: 85.2, status: 'validada', validador: 'Equipe do Raízes', hash: 'f1b3…2d90', revisada: true },
+    { id: 'e8', data: '20/08', mes: 8, material: 'Vidro', kg: 25.4, local: 'Moreré', valor: 101.6, status: 'validada', validador: 'Equipe do Raízes', hash: '07ac…e412' },
+    { id: 'e9', data: '09/08', mes: 8, material: 'Alumínio', kg: 8.8, local: 'Tassimirim', valor: 70.4, status: 'validada', validador: 'Equipe do Raízes', hash: '3c5d…18aa' }
   ],
   filhos: [
     { id: 'f1', nome: 'Joana', ini: 'J', vacina: true, matricula: true, freq: 20, dias: 20, reservado: 0 },
@@ -58,7 +58,7 @@ export const SEED = {
         { quando: '02/09', txt: 'Decidido: pedido aceito' }
       ],
       decisao: 'Conferimos a foto e o registro da balança do ponto. O peso certo era 16,2 kg. A diferença de R$ 21,20 foi paga.',
-      quem: 'Equipe de conferência do projeto, com a DeTrash', credito: 21.2
+      quem: 'Equipe de conferência do Raízes do Futuro', credito: 21.2
     }
   ],
   ouvidoria: [],

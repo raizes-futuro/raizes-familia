@@ -35,7 +35,7 @@ npx cap sync android && npx cap open android   # abre no Android Studio
 - Pesquisa rápida do mês
 - Autorizações que a família controla, pedido de exclusão, aviso contra golpe e saque assistido
 
-**Agente do Vivá** (entrar com "Código da agente"; no teste, 9999)
+**Agente do Raízes** (entrar com "Código da agente"; no teste, 9999)
 - Buscar e cadastrar famílias, inclusive sem celular, com leitura do termo de consentimento em voz alta
 - Registrar entrega para uma família
 - Confirmar saque assistido com documento e foto do recibo

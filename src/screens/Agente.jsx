@@ -38,12 +38,12 @@ export default function AgenteApp({ s, set, toast, msg, sair, online }) {
       <main className="body" ref={bodyRef}>
         <div className="hdr-ag"><span className="av">{CONFIG.agente.nome[0]}</span><span style={{ flex: 1 }}>Modo agente · {CONFIG.agente.nome}<small style={{ display: 'block', fontWeight: 500, opacity: .75 }}>{CONFIG.agente.papel}</small></span><button onClick={sair} style={{ color: '#fff', display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}><Icon n="logout" size={16} />Sair</button></div>
         {CONFIG.DEMO && <span className="demo" style={{ marginBottom: 10 }}><Icon n="info" size={14} />Teste: famílias e valores de exemplo</span>}
-        {(s.outbox || []).length > 0 && <div className="box gold queue"><Icon n="clock" size={18} /><span><b>{s.outbox.length} {s.outbox.length === 1 ? 'registro esperando' : 'registros esperando'} internet.</b> Vão sozinhos quando o sinal voltar.</span></div>}
+        {(s.outbox || []).length > 0 && <div className="box aviso queue"><Icon n="clock" size={18} /><span><b>{s.outbox.length} {s.outbox.length === 1 ? 'registro esperando' : 'registros esperando'} internet.</b> Vão sozinhos quando o sinal voltar.</span></div>}
         {body}
         <div className={'net' + (online ? '' : ' off')}><Icon n={online ? 'wifi' : 'wifioff'} size={14} />{online ? 'Conectado' : 'Sem internet: os registros ficam guardados no celular'}</div>
       </main>
       <nav className="tabs" aria-label="Menu da agente">
-        {tabs.map(([k, l, i]) => <button key={k} className={!view && tab === k ? 'on' : ''} onClick={() => go(k)} style={{ position: 'relative' }}><Icon n={i} size={22} />{l}{k === 'saques' && pend > 0 && <span className="dot" style={{ position: 'absolute', top: 8, right: '30%', width: 9, height: 9, borderRadius: '50%', background: 'var(--gold-b)' }} />}</button>)}
+        {tabs.map(([k, l, i]) => <button key={k} className={!view && tab === k ? 'on' : ''} onClick={() => go(k)} style={{ position: 'relative' }}><Icon n={i} size={22} />{l}{k === 'saques' && pend > 0 && <span className="dot" style={{ position: 'absolute', top: 8, right: '30%', width: 9, height: 9, borderRadius: '50%', background: 'var(--broto)' }} />}</button>)}
       </nav>
       {msg && <div className="toast" role="status"><Icon n="check" size={18} />{msg}</div>}
     </div>
@@ -67,7 +67,7 @@ function Familias({ A, open }) {
               <span style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                 {!f.celular && <span className="tag g-gray" style={{ margin: 0 }}>sem celular</span>}
                 {!f.consentimento && <span className="tag g-red" style={{ margin: 0 }}>sem consentimento</span>}
-                {f.nova && <span className="tag g-gold" style={{ margin: 0 }}>nova</span>}
+                {f.nova && <span className="tag g-espera" style={{ margin: 0 }}>nova</span>}
               </span>
             </span>
             <Icon n="arrow" size={18} />
@@ -123,14 +123,14 @@ function FamiliaDet({ s, set, A, setA, id, close, toast, go }) {
         </div>
       ) : (
         <>
-          {!podeGerar && <div className="box gold">Só validadora ou gestora gera código de acesso. Peça a uma delas.</div>}
+          {!podeGerar && <div className="box aviso">Só validadora ou gestora gera código de acesso. Peça a uma delas.</div>}
           {podeGerar && f.celular && !CONFIG.DEMO && <>
             <label className="lbl" htmlFor="tf">Telefone da família (o mesmo que ela vai digitar no app)</label>
             <input className="in" id="tf" inputMode="tel" autoComplete="off" placeholder="(75) 9 0000-0000" value={tel} onChange={e => { setTel(e.target.value); setErroCod('') }} />
           </>}
           <div className="acts" style={{ marginTop: 10 }}>
-            <button className="p" style={{ background: 'var(--card)', boxShadow: '0 1px 2px var(--line)' }} disabled={!f.celular || !podeGerar || !telOk || gerando} onClick={() => gerar('entrar')}><Icon n="phone" size={18} />{gerando ? 'Gerando...' : 'Código de entrada'}</button>
-            <button className="p" style={{ background: 'var(--card)', boxShadow: '0 1px 2px var(--line)' }} disabled={!f.celular || !podeGerar || !telOk || gerando} onClick={() => gerar('trocar_pin')}><Icon n="lock" size={18} />Trocar PIN</button>
+            <button disabled={!f.celular || !podeGerar || !telOk || gerando} onClick={() => gerar('entrar')}><Icon n="phone" size={18} />{gerando ? 'Gerando...' : 'Código de entrada'}</button>
+            <button disabled={!f.celular || !podeGerar || !telOk || gerando} onClick={() => gerar('trocar_pin')}><Icon n="lock" size={18} />Trocar PIN</button>
           </div>
           {erroCod && <div className="box red">{erroCod}</div>}
         </>
@@ -143,7 +143,7 @@ function FamiliaDet({ s, set, A, setA, id, close, toast, go }) {
           <label className="lbl" htmlFor="np">Nome de quem passa a cuidar</label>
           <input id="np" className="in" value={para} onChange={e => setPara(e.target.value)} />
           {[['presentes', 'A pessoa atual e a nova estão aqui comigo'], ['doc', 'Conferi o documento da nova pessoa']].map(([k, t]) => <button key={k} className={'opt' + (chk[k] ? ' on' : '')} onClick={() => setChk({ ...chk, [k]: !chk[k] })}><span className="radio" />{t}</button>)}
-          <div className="box gold">Depois da sua confirmação, a equipe aprova. O bônus do mês fica guardado até lá.</div>
+          <div className="box aviso">Depois da sua confirmação, a equipe aprova. O bônus do mês fica guardado até lá.</div>
           <button className="cta" disabled={!para || !chk.presentes || !chk.doc} onClick={() => { const { outbox, item } = enfileirar(s, 'mudanca_responsavel', { familia: f.id, para, validada_agente: true }, 'MUD'); set({ outbox, agenteDados: { ...A, mudancas: [...A.mudancas, { familia: f.nome, para, protocolo: item.protocolo }] } }); setTroca(false); toast(`Mudança enviada para aprovação. Protocolo ${item.protocolo}.`) }}>Confirmar e enviar</button>
         </div>
       )}
@@ -173,7 +173,7 @@ function Cadastro({ s, set, A, close, toast }) {
       <span className="lbl">Filhos (só o primeiro nome)</span>
       <div className="numin"><input value={filho} onChange={e => setFilho(e.target.value)} placeholder="Primeiro nome" style={{ fontFamily: 'inherit', fontSize: 16, textAlign: 'left' }} /><button onClick={() => { if (filho.trim()) { setD({ ...d, filhos: [...d.filhos, filho.trim().split(' ')[0]] }); setFilho('') } }} aria-label="Adicionar filho"><Icon n="plus" size={22} /></button></div>
       {d.filhos.length > 0 && <div className="chipsl">{d.filhos.map((n, i) => <span key={i} className="chip on">{n}</span>)}</div>}
-      <div className="box sand">Documentos das crianças ficam com a equipe do Raízes. Não fotografe documentos no app.</div>
+      <div className="box nota">Documentos das crianças ficam com a equipe do Raízes. Não fotografe documentos no app.</div>
       <div className="sec">Consentimento</div>
       <div className="card"><p className="lead" style={{ marginTop: 0 }}>{TERMO}</p><button className="speak" onClick={() => falar(TERMO)}><Icon n="sound" size={18} />Ler em voz alta para a pessoa</button></div>
       <button className={'opt' + (ouviu ? ' on' : '')} onClick={() => setOuviu(!ouviu)}><span className="radio" />A pessoa ouviu o termo e concordou</button>
@@ -219,7 +219,7 @@ function EntregaAgente({ s, set, A, toast }) {
         set({ outbox, agenteDados: { ...A, registradas: [{ familia: f.nome, material: mat, kg: p, local, quando: 'agora' }, ...A.registradas] } })
         toast(`Entrega de ${kg(p)} registrada para ${f.nome}.`); reset()
       }}>{pronto ? 'Registrar entrega' : 'Complete os 5 passos'}</button>
-      {A.registradas.length > 0 && <><div className="sec">Registradas por você hoje</div><div className="card" style={{ padding: '4px 16px' }}>{A.registradas.map((r, i) => <div className="li" key={i}><span className="icb g-gold"><Icon n="bag" /></span><span className="t">{kg(r.kg)} de {r.material}<small>{r.familia} · {r.local}</small></span><span className="m c-gold">Conferindo</span></div>)}</div></>}
+      {A.registradas.length > 0 && <><div className="sec">Registradas por você hoje</div><div className="card" style={{ padding: '4px 16px' }}>{A.registradas.map((r, i) => <div className="li" key={i}><span className="icb g-espera"><Icon n="bag" /></span><span className="t">{kg(r.kg)} de {r.material}<small>{r.familia} · {r.local}</small></span><span className="m c-bonus">Conferindo</span></div>)}</div></>}
     </>
   )
 }
@@ -230,10 +230,10 @@ function Saques({ A, open }) {
     <>
       <h1 className="h1">Saques assistidos</h1>
       <p className="lead">Para quem não tem Pix. Você entrega o valor e registra a confirmação da pessoa.</p>
-      {!pend.length && <div className="box sand">Nenhum pedido esperando.</div>}
-      <div className="card" style={{ padding: '4px 16px' }}>{pend.map(x => <button className="li" key={x.id} onClick={() => open({ t: 'saque', id: x.id })}><span className="icb g-gold"><Icon n="pix" /></span><span className="t">{x.familia}<small>pedido em {x.pedido}</small></span><span className="m">{brl(x.valor)}</span></button>)}</div>
+      {!pend.length && <div className="box nota">Nenhum pedido esperando.</div>}
+      <div className="card" style={{ padding: '4px 16px' }}>{pend.map(x => <button className="li" key={x.id} onClick={() => open({ t: 'saque', id: x.id })}><span className="icb g-espera"><Icon n="pix" /></span><span className="t">{x.familia}<small>pedido em {x.pedido}</small></span><span className="m">{brl(x.valor)}</span></button>)}</div>
       {feitos.length > 0 && <><div className="sec">Confirmados</div><div className="card" style={{ padding: '4px 16px' }}>{feitos.map(x => <div className="li" key={x.id}><span className="icb g-green"><Icon n="check" /></span><span className="t">{x.familia}<small>comprovante {x.comprovante}</small></span><span className="m c-work">{brl(x.valor)}</span></div>)}</div></>}
-      {!CONFIG.CARTEIRA_REAL && <div className="box gold">Nesta versão, o saque assistido é só registrado. A baixa no saldo acontece quando a carteira real for ligada.</div>}
+      {!CONFIG.CARTEIRA_REAL && <div className="box aviso">Nesta versão, o saque assistido é só registrado. A baixa no saldo acontece quando a carteira real for ligada.</div>}
     </>
   )
 }
@@ -250,7 +250,7 @@ function ConfirmarSaque({ s, set, A, id, close, toast }) {
       {[['doc', 'Conferi o documento da pessoa'], ['contou', 'A pessoa contou e recebeu o valor']].map(([k, t]) => <button key={k} className={'opt' + (chk[k] ? ' on' : '')} onClick={() => setChk({ ...chk, [k]: !chk[k] })}><span className="radio" />{t}</button>)}
       <span className="lbl">Foto do recibo assinado</span>
       <FotoInput value={foto} onChange={setFoto} rotulo="Recibo com a assinatura ou digital da pessoa" />
-      <div className="box gold"><b>Nunca</b> peça o PIN da família. A confirmação é pelo documento e pelo recibo.</div>
+      <div className="box aviso"><b>Nunca</b> peça o PIN da família. A confirmação é pelo documento e pelo recibo.</div>
       <button className="cta" disabled={!chk.doc || !chk.contou || !foto} onClick={() => {
         const comp = 'SA-' + Date.now().toString().slice(-6)
         const { outbox } = enfileirar(s, 'saque_confirmado', { saque: id, familia: x.familiaId, valor: x.valor, comprovante: comp, recibo: foto.data }, 'SAQ')
@@ -267,7 +267,7 @@ function Codigos({ A, go }) {
       <h1 className="h1">Códigos de acesso</h1>
       <p className="lead">Gere na frente da pessoa, pela ficha da família. Cada código vale 30 minutos e só uma vez.</p>
       <button className="cta" onClick={() => go('familias')}><Icon n="people" size={18} />Escolher a família</button>
-      <div className="box sand">Use o código de entrada para quem vai começar a usar o app ou trocou de celular, e o de troca de PIN para quem esqueceu o PIN. Nunca envie o código por mensagem.</div>
+      <div className="box nota">Use o código de entrada para quem vai começar a usar o app ou trocou de celular, e o de troca de PIN para quem esqueceu o PIN. Nunca envie o código por mensagem.</div>
       {A.codigos.length > 0 && <><div className="sec">Gerados agora</div><div className="card" style={{ padding: '4px 16px' }}>{A.codigos.map((c, i) => <div className="li" key={i}><span className="icb g-gray"><Icon n="lock" /></span><span className="t">{c.familia}<small>{c.fin === 'entrar' ? 'entrada no app' : 'troca de PIN'} · {c.quando}</small></span><span className="m" style={{ letterSpacing: '.1em' }}>{c.c}</span></div>)}</div></>}
     </>
   )
