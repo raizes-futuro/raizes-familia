@@ -33,7 +33,7 @@ export async function criarBanco() {
     alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;`)
   const M = path.join(PAINEL, 'supabase/migracoes')
   await db.exec(fs.readFileSync(path.join(PAINEL, 'supabase/schema.sql'), 'utf8'))
-  for (const f of fs.readdirSync(M).sort()) if (/^0[1-79]-/.test(f)) await db.exec(fs.readFileSync(path.join(M, f), 'utf8')) // 08 e 10 são das fotos da coordenação
+  for (const f of fs.readdirSync(M).sort()) if (/^(0[1-79]|1[12])-/.test(f)) await db.exec(fs.readFileSync(path.join(M, f), 'utf8')) // 08 e 10 são das fotos da coordenação
   const complemento = fs.readFileSync(path.join(RAIZ, 'supabase/schema-complemento.sql'), 'utf8')
   await db.exec(complemento); await db.exec(complemento) // tem de poder rodar duas vezes
   return db
