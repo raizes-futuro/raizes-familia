@@ -46,7 +46,7 @@ export const SEED = {
     dados: { on: true, titulo: 'Meus dados de cadastro', texto: 'Nome, telefone e comunidade, para receber pelas minhas entregas.', obrigatorio: true },
     filhos: { on: true, titulo: 'Comprovações dos meus filhos', texto: 'A equipe do Raízes confere vacina, matrícula e frequência. No app fica só se está em dia, nunca o documento.' },
     avisos: { on: true, titulo: 'Receber avisos', texto: 'Entrega validada, bônus liberado e o que falta para o próximo.' },
-    fotos: { on: true, titulo: 'Fotos das entregas', texto: 'Usadas só para provar a coleta. Não aparecem para mais ninguém.' }
+    fotos: { on: true, titulo: 'Fotos das coletas', texto: 'Servem para conferir a coleta e ensinar o app a reconhecer os materiais. Só a coordenação vê.' }
   },
   contestacoes: [
     {
@@ -110,3 +110,7 @@ export const VAZIO = {
   outbox: [], recusados: [], pedidos: [],
   agenteDados: { familias: [], saques: [], outros: [], registradas: [], codigos: [], mudancas: [], apelidos: {} }
 }
+
+/* O texto de cada autorização vem sempre daqui, e não do que ficou guardado no celular:
+   assim, quando um texto muda, quem já tinha o app vê o novo. */
+export const TEXTOS_CONSENTIMENTO = Object.fromEntries(Object.entries(SEED.consentimentos).map(([k, c]) => [k, { titulo: c.titulo, texto: c.texto }]))

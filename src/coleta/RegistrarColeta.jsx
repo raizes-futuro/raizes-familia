@@ -4,6 +4,10 @@ import FotoInput from '../components/FotoInput.jsx'
 import Lugar from '../components/Lugar.jsx'
 import { useOnline } from '../lib/core.js'
 import { MATERIAIS_IA, analisarFoto, buscarLocal, estadoIA, montarColeta, prepararColeta } from './coleta.js'
+import { fotosLigadas } from '../lib/api.js'
+import { enfileirar } from '../lib/extras.js'
+import { TERMO_LIBERADO, aceiteVale, novoAceite } from './termo.js'
+import TermoColeta from './TermoColeta.jsx'
 
 const pct = v => Math.round(v * 100) + '%'
 
@@ -12,7 +16,7 @@ const pct = v => Math.round(v * 100) + '%'
  * (coleta dela) e para a equipe (coleta de uma família escolhida antes, em `antes`).
  * `aoTerminar` recebe a coleta assinada e o que a tela mostrou, e põe na fila.
  */
-export default function RegistrarColeta({ passoInicial = 1, antes = null, pronto: prontoFora = true, familia, usados = [], aoTerminar, rotuloBotao = 'Enviar para conferência' }) {
+export default function RegistrarColeta({ s, set, passoInicial = 1, antes = null, pronto: prontoFora = true, familia, usados = [], aoTerminar, rotuloBotao = 'Enviar para conferência' }) {
   const online = useOnline()
   const [foto, setFoto] = useState(null)
   const [analise, setAnalise] = useState(null)
@@ -24,6 +28,11 @@ export default function RegistrarColeta({ passoInicial = 1, antes = null, pronto
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
   const vez = useRef(0)
+  const [ligadas, setLigadas] = useState(null) // o envio de fotos para a coordenação está ligado?
+  useEffect(() => { fotosLigadas().then(setLigadas) }, [])
+  /* Com o envio ligado e o termo liberado, a foto faz parte do registro: sem a autorização, não há coleta. */
+  const exigeTermo = ligadas === true && TERMO_LIBERADO
+  const comFoto = exigeTermo && aceiteVale(s.aceiteTermo)
 
   useEffect(() => {
     prepararColeta().catch(() => setErro('Este celular não conseguiu abrir o espaço de guardar coletas. Feche e abra o app de novo.'))
@@ -62,11 +71,16 @@ export default function RegistrarColeta({ passoInicial = 1, antes = null, pronto
       const posicao = gps && gps !== 'buscando' ? gps.posicao : null
       const coleta = await montarColeta({ arquivo: foto.arquivo, analise, material, pesoKg: p, posicao, codigoFamilia: familia?.codigo, familiaId: familia?.id })
       const nome = MATERIAIS_IA.find(m => m.classe === material)?.rotulo || material
-      aoTerminar({ coleta, material, nome, kg: p, local, foto })
+      aoTerminar({ coleta, material, nome, kg: p, local, foto, comFoto })
     } catch (e) {
       setErro('Não deu para guardar a coleta neste celular. Tente de novo.')
     } finally { setSalvando(false) }
   }
+
+  if (exigeTermo && !comFoto) return <TermoColeta aoAceitar={async () => {
+    const a = await novoAceite()
+    set(cur => ({ aceiteTermo: a, outbox: enfileirar(cur, 'aceite', a, 'ACE').outbox }))
+  }} />
 
   return (
     <>
@@ -104,7 +118,7 @@ export default function RegistrarColeta({ passoInicial = 1, antes = null, pronto
       {!online && <div className="box aviso">Sem internet agora. Pode registrar: a coleta fica guardada e vai sozinha quando o sinal voltar.</div>}
       {erro && <div className="box red">{erro}</div>}
       <button className="cta" disabled={!pronto} onClick={enviar}>{salvando ? 'Guardando...' : pronto ? rotuloBotao : 'Complete os passos'}</button>
-      <p className="c-muted" style={{ fontSize: 'calc(12.5px * var(--z))', marginTop: 8 }}>A foto fica no celular. A coordenação confere a coleta antes de ela contar.</p>
+      <p className="c-muted" style={{ fontSize: 'calc(12.5px * var(--z))', marginTop: 8 }}>{comFoto ? 'Uma cópia da foto vai para a coordenação, para conferir a coleta e ensinar o app. A coordenação confere a coleta antes de ela contar.' : 'A foto fica no celular. A coordenação confere a coleta antes de ela contar.'}</p>
     </>
   )
 }

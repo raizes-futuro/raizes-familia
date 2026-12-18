@@ -16,6 +16,9 @@ export const CONFIG = {
   supabaseUrl: env.VITE_SUPABASE_URL || '',
   supabaseAnonKey: env.VITE_SUPABASE_ANON_KEY || '',
   supabaseJson: 'https://raizes-do-futuro-mvp.vercel.app/supabase.json',
+  /* Fotos para a coordenação: com o supabase.json do painel, quem liga é VITE_ENVIAR_FOTOS=sim no painel.
+     Com as variáveis de teste acima, é VITE_ENVIAR_FOTOS=sim aqui. */
+  enviarFotosTeste: env.VITE_ENVIAR_FOTOS === 'sim',
 
   /* Dinheiro */
   SAQUE_NO_APP: false,     // true mostra o saque simulado no app (use só em conta de Organização)

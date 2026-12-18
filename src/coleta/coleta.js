@@ -34,15 +34,16 @@ const PONTO = import.meta.env.VITE_PONTO_COLETA || 'sem-ponto-fixo'
    Guarda na memória enquanto o app está aberto. A chave de assinatura vale só nesta abertura,
    e a pública viaja junto com cada coleta, então a Conferência continua conseguindo conferir. */
 function bancoNaMemoria() {
-  const regs = new Map(), chaves = new Map()
+  const regs = new Map(), chaves = new Map(), fotos = new Map()
   return {
-    async salvarRegistro(g) { regs.set(g.id, g) },
+    async salvarRegistro(g, foto) { regs.set(g.id, g); if (foto) fotos.set(g.id, { id: g.id, arquivo: foto }) },
     async registrosRecentes(n = 200) { return [...regs.values()].sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, n) },
     async listarRegistros() { return [...regs.values()] },
     async lerChaves(id) { return chaves.get(id) },
     async salvarChaves(c) { chaves.set(c.id, c) },
-    async lerFoto() { return undefined },
-    async apagarFoto() {}
+    async lerFoto(id) { return fotos.get(id) },
+    async apagarFoto(id) { fotos.delete(id) },
+    async marcarFotoEnviada() {}
   }
 }
 
@@ -118,4 +119,30 @@ export async function montarColeta({ arquivo, analise, material, pesoKg, posicao
     avisos: r.sinalizacoes,
     prova: registro.hashConteudo.slice(2, 6) + '…' + registro.hashConteudo.slice(-4)
   }
+}
+
+/*
+ * A foto que vai para a coordenação: a guardada no aparelho, regravada (1024 px,
+ * JPEG novo). Nunca o arquivo original: a câmera pode ter gravado a coordenada
+ * exata dentro dele, e a coleta guarda o local com uns 150 m de precisão de propósito.
+ * Null se a foto já não está no aparelho.
+ */
+export async function fotoParaEnvio(id) {
+  const { banco } = await prepararColeta()
+  const f = await banco.lerFoto(id)
+  if (!f?.arquivo) return null
+  const { lerFoto } = await import('../lib/core.js')
+  return (await fetch(await lerFoto(f.arquivo, 1024))).blob()
+}
+export async function fotoEnviada(id) {
+  const { banco } = await prepararColeta()
+  await banco.marcarFotoEnviada?.(id, new Date().toISOString())
+}
+
+/* Põe a coleta na fila e, com a autorização em vigor, a foto logo depois dela.
+   A fila anda em ordem: a foto só sobe depois que a coleta chegou, como o banco exige. */
+export function filaDaColeta(s, coleta, comFoto, enfileirar) {
+  let { outbox } = enfileirar(s, 'coleta', coleta.payload, 'COL', coleta.id)
+  if (comFoto) outbox = enfileirar({ ...s, outbox }, 'foto', { coleta: coleta.id }, 'FOT').outbox
+  return outbox
 }
