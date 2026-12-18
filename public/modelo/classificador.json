@@ -1,0 +1,52 @@
+{
+  "versao": "mobilenetv3_small-padrao-e9",
+  "arquivo": "classificador.onnx",
+  "classes": [
+    "PET",
+    "plastico",
+    "aluminio",
+    "vidro",
+    "papelao",
+    "outros"
+  ],
+  "rotulos": [
+    "Plástico PET",
+    "Plástico",
+    "Alumínio",
+    "Vidro",
+    "Papelão",
+    "Outros"
+  ],
+  "tamanho_entrada": 224,
+  "normalizacao": {
+    "media": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "desvio": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "saida": "probabilidades",
+  "temperatura_embutida": 0.9623,
+  "limiar_confianca": 0.85,
+  "medidas": {
+    "fp32": {
+      "tamanho_mb": 6.11,
+      "latencia_mediana_ms": 14.5,
+      "latencia_p95_ms": 23.8
+    },
+    "int8": {
+      "tamanho_mb": 6.11,
+      "latencia_mediana_ms": 16.4,
+      "latencia_p95_ms": 27.5
+    },
+    "concordancia_int8_fp32": 1.0,
+    "desvio_maximo_confianca": 0.0,
+    "quantizacao": "descartada por baixa concordância"
+  },
+  "exportado_em": "2026-12-16T15:00:47-0300"
+}

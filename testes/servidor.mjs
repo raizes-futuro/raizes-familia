@@ -36,6 +36,9 @@ export async function criarBanco() {
   for (const f of fs.readdirSync(M).sort()) if (/^(0[1-79]|1[12])-/.test(f)) await db.exec(fs.readFileSync(path.join(M, f), 'utf8')) // 08 e 10 são das fotos da coordenação
   const complemento = fs.readFileSync(path.join(RAIZ, 'supabase/schema-complemento.sql'), 'utf8')
   await db.exec(complemento); await db.exec(complemento) // tem de poder rodar duas vezes
+  /* A coleta com IA do app precisa da migração 12 do painel (a coluna familia_id da coleta). */
+  const [m12] = (await db.query(`select 1 from information_schema.columns where table_name = 'evidencias_coleta' and column_name = 'familia_id'`)).rows
+  if (m12) { const ia = fs.readFileSync(path.join(RAIZ, 'supabase/coleta-com-ia.sql'), 'utf8'); await db.exec(ia); await db.exec(ia) }
   return db
 }
 
@@ -125,9 +128,9 @@ export async function subir({ porta = 0 } = {}) {
       }
       if (q.method === 'POST') {
         const l = Array.isArray(j) ? j : [j], ks = Object.keys(l[0])
-        const juntar = (q.headers.prefer || '').includes('merge-duplicates')
+        const juntar = (q.headers.prefer || '').includes('merge-duplicates'), ignorar = (q.headers.prefer || '').includes('ignore-duplicates')
         const [pk] = await admin(`select a.attname from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey) where i.indrelid = '${t}'::regclass and i.indisprimary`)
-        await como(quem, `insert into ${t} (${ks.map(col)}) values ${l.map(o => `(${ks.map(k => lit(o[k]))})`)}${juntar ? ` on conflict (${pk.attname}) do update set ${ks.map(k => `${col(k)} = excluded.${col(k)}`)}` : ''}`)
+        await como(quem, `insert into ${t} (${ks.map(col)}) values ${l.map(o => `(${ks.map(k => lit(o[k]))})`)}${juntar ? ` on conflict (${pk.attname}) do update set ${ks.map(k => `${col(k)} = excluded.${col(k)}`)}` : ignorar ? ` on conflict (${pk.attname}) do nothing` : ''}`)
         return ok(null, 201)
       }
       return ok({}, 405)

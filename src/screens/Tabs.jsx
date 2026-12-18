@@ -97,7 +97,7 @@ export function Entregas({ s, sheet, open }) {
     <>
       <h1 className="h1">Suas entregas</h1>
       <p className="lead">{CONFIG.DEMO ? 'Cada entrega validada vira dinheiro na sua conta. Isso depende só do seu trabalho.' : 'Depois de validada, sua parte entra na conta quando o material é vendido.'}</p>
-      <button className="fab" onClick={() => open('nova')}><Icon n="camera" size={22} />Registrar entrega com foto</button>
+      <button className="fab" onClick={() => open('nova')}><Icon n="camera" size={22} />Registrar coleta com foto</button>
       <div className="card row2">
         <div className="kpi"><small>Em {meses()[0].nome}</small><b>{kg(r.kgMes)}</b></div>
         <div className="kpi" style={{ textAlign: 'right' }}><small>Você recebeu</small><b className="c-work">{money(s, r.coleta)}</b></div>

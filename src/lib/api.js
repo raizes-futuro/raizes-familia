@@ -9,6 +9,7 @@
  */
 import { CONFIG, backendAtivo } from '../config.js'
 import { sha256 } from './core.js'
+import { linhaDaColeta } from '../coleta/linha.js'
 
 const espera = ms => new Promise(r => setTimeout(r, ms))
 const soNumeros = t => '+55' + String(t).replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')
@@ -121,15 +122,21 @@ const quando = v => {
 const tipoExtrato = m => Number(m.valor) < 0 ? 'saque' : /^bônus/i.test(m.descricao) ? 'bonus' : 'entrega'
 /* "Vacinação em dia (2 crianças)" vira "Vacinação em dia" */
 const limpa = t => String(t).replace(/\s*\([^)]*\)\s*$/, '')
+const ordem = e => e.ano * 10000 + e.mes * 100 + Number(e.data.slice(0, 2))
 const curta = h => h ? h.slice(0, 4) + '…' + h.slice(-4) : ''
 
 /* Uma chamada só. O servidor confere o vínculo e a autorização vigente. */
 export async function carregarFamilia(s) {
-  const { data: r, error } = await (await sb()).rpc('app_familia_resumo')
+  const c = await sb()
+  const [{ data: r, error }, conf] = await Promise.all([c.rpc('app_familia_resumo'), c.rpc('app_coletas_em_conferencia')])
   if (error) throw error
+  /* Sem a função (banco antes de supabase/coleta-com-ia.sql), segue só com as entregas. */
+  const naConferencia = conf.error ? [] : conf.data || []
   const semNada = { saldo: 0, entregas: [], movimentos: [], condicoesMes: [], bonusGuardado: 0, avisos: [], agenda: [] }
   if (!r) return { ...semNada, semAcesso: true } // autorização vencida ou retirada: some tudo da tela
   const fotos = Object.fromEntries(s.entregas.filter(e => e.foto).map(e => [e.idLocal || e.id, e.foto]))
+  /* O local que a pessoa escreveu fica no celular; o banco só sabe o que a conferência anotou. */
+  const locais = Object.fromEntries(s.entregas.filter(e => e.local).map(e => [e.idLocal || e.id, e.local]))
   return {
     semAcesso: false,
     familiaId: r.familia_id,
@@ -140,8 +147,14 @@ export async function carregarFamilia(s) {
         id: String(c.id), idLocal: c.id_local, ...quando(c.data), d: undefined, material: c.material, kg: Number(c.kg) || 0, local: c.local,
         valor: null, status: c.status === 'validada' ? 'validada' : 'conferindo', validador: c.status === 'validada' ? 'Equipe do Raízes' : '',
         hash: curta(c.evid_hash), foto: fotos[c.id_local]
+      })).map(e => e.local === 'Local não informado' && locais[e.idLocal] ? { ...e, local: locais[e.idLocal] } : e),
+      ...naConferencia.map(c => ({
+        id: c.id, idLocal: c.id, ...quando(c.dia), d: undefined, material: c.material, kg: Number(c.kg) || 0, local: locais[c.id] || '',
+        valor: null, status: c.situacao === 'recusada' ? 'recusada' : 'conferindo', deConferencia: true,
+        motivo: 'A coordenação não aprovou esta coleta. Se achar que foi engano, toque em "Não concordo".',
+        validador: c.situacao === 'recusada' ? 'Conferência da coordenação' : '', hash: '', foto: fotos[c.id]
       }))
-    ],
+    ].sort((a, b) => ordem(b) - ordem(a)),
     movimentos: r.extrato.map(m => ({ id: 'x' + m.id, tipo: tipoExtrato(m), titulo: m.descricao, detalhe: quando(m.criado_em).data, mes: quando(m.criado_em).mes, ano: quando(m.criado_em).ano, valor: Number(m.valor) || 0 })),
     condicoesMes: r.condicoes.filter(c => c.mes === r.condicoes[0].mes).map(c => ({ id: c.id, nome: limpa(c.tipo), status: c.status, mes: c.mes })),
     bonusGuardado: Number(r.bonus_guardado) || 0,
@@ -196,7 +209,7 @@ export async function enviar(item) {
   if (!backendAtivo()) { await espera(900); return }
   const p = item.payload
   if (item.tipo === 'revisao') return gravar((await sbAnonimo()).from('contestacoes').insert({
-    id: p.idBanco, familia_id: item.familiaId, tipo: 'coleta', alvo_id: Number(p.entrega), alvo_desc: p.desc,
+    id: p.idBanco, familia_id: item.familiaId, tipo: 'coleta', alvo_id: /^\d+$/.test(String(p.entrega)) ? Number(p.entrega) : null, alvo_desc: p.desc,
     motivo: p.motivo, detalhe: (p.texto || '').slice(0, 300) || null, chave_leitura: p.chave, status: 'aberta'
   }))
 
@@ -209,6 +222,15 @@ export async function enviar(item) {
       p_id_local: item.id, p_material: p.material, p_kg: p.kg, p_local: p.local, p_data: item.criado, p_evid_hash: await digital(p.foto),
       p_familia: p.porAgente ? p.familiaId : null
     }))
+    /* Coleta com IA: vai para a Conferência da coordenação, igual à do app de campo.
+       A família só envia em nome dela; a equipe informa a família. A foto fica no celular. */
+    case 'coleta': {
+      const { registro: r, dataLote } = p
+      /* A família que registrou antes de o app ler os dados dela ainda não sabe o próprio número: o banco diz. */
+      let familiaId = p.familiaId ?? item.familiaId ?? null
+      if (familiaId === null) { const m = await s.rpc('app_minha_familia'); if (m.error) throw m.error; familiaId = m.data }
+      return gravar(s.from('evidencias_coleta').insert(linhaDaColeta({ registro: r, dataLote }, familiaId)))
+    }
     case 'ouvidoria': return gravar(s.from('app_ouvidoria').insert({ id_local: item.id, tipo: p.tipo, texto: p.texto, anonimo: p.anonimo, autor: p.anonimo ? null : uid, protocolo: item.protocolo, evid_hash: await digital(p.foto) }))
     case 'pesquisa': return gravar(s.from('app_pesquisa_respostas').insert({ id_local: item.id, respostas: p }))
     case 'concluir': return gravar(s.rpc('app_concluir_pedido', { p_id: p.pedidoId }))
