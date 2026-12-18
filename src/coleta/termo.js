@@ -28,8 +28,8 @@ export const ITENS_TERMO = [
   'Posso retirar a autorização ou pedir para ver ou apagar minhas fotos a qualquer momento, sem custo. Se eu retirar, paro de registrar coletas, e o que já recebi continua sendo meu.'
 ]
 
-/** Ainda não há organização nem CNPJ: número zerado, que não é de ninguém. */
-export const ORGANIZACAO_TERMO = 'Organização de teste, CNPJ 00.000.000/0000-00'
+/** Quem responde pelos dados. Mudou? Suba a versão do termo: todo mundo aceita de novo. */
+export const ORGANIZACAO_TERMO = 'Larissa, CNPJ 33.968.947/0001-40'
 
 const contato = (import.meta.env?.VITE_TERMO_CONTATO || '').trim() || '[nome e telefone]'
 export const CONTATO_TERMO = `Responsável pelos dados: ${ORGANIZACAO_TERMO}. Para fazer um pedido: ${contato}.`
