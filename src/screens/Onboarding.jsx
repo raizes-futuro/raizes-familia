@@ -13,6 +13,7 @@ export default function Onboarding({ s, set }) {
   const [codErr, setCodErr] = useState(false)
   const [aceito, setAceito] = useState(false)
   const [pin1, setPin1] = useState('')
+  const [naoBateu, setNaoBateu] = useState(false)
   const [fala, setFala] = useState(false)
   const [metodo, setMetodo] = useState(CONFIG.SMS_LOGIN ? 'sms' : 'agente')
   const [enviado, setEnviado] = useState(false)
@@ -112,9 +113,9 @@ export default function Onboarding({ s, set }) {
         <button className="bk" onClick={() => { setPin1(''); setStep(s.papel === 'agente' ? 1 : 2) }}><Icon n="back" size={18} />Voltar</button><Steps />
         <h1 style={{ marginTop: 6 }}>{pin1 ? 'Repita o PIN' : 'Crie seu PIN'}</h1>
         <p>{pin1 ? 'Para ter certeza de que está certo.' : 'São 4 números que só você sabe. Não use sua data de nascimento.'}</p>
-        <Pin key={pin1 ? 'b' : 'a'} label={pin1 ? 'Repita os 4 números' : 'Escolha 4 números'} onDone={v => {
-          if (!pin1) { if (/^(\d)\1{3}$/.test(v) || v === '1234') return false; setPin1(v); return }
-          if (v !== pin1) { setPin1(''); return false }
+        <Pin key={pin1 ? 'b' : 'a'} label={pin1 ? 'Repita os 4 números' : naoBateu ? 'Não ficou igual. Crie o PIN de novo.' : 'Escolha 4 números'} onDone={v => {
+          if (!pin1) { setNaoBateu(false); if (/^(\d)\1{3}$/.test(v) || '0123456789'.includes(v) || '9876543210'.includes(v)) return 'Esse é fácil de adivinhar. Escolha outros 4 números.'; setPin1(v); return }
+          if (v !== pin1) { setNaoBateu(true); setPin1(''); return }
           set({ pin: v }); setStep(4)
         }} />
       </div>
