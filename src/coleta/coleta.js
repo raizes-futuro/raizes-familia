@@ -30,11 +30,29 @@ export const NOME_ENTREGA = { PET: 'Plástico PET', plastico: 'Plástico misto',
 /* Ponto fixo não existe: a coleta pode ser em qualquer lugar do Brasil. */
 const PONTO = import.meta.env.VITE_PONTO_COLETA || 'sem-ponto-fixo'
 
+/* Celular (ou navegador) que não deixa guardar no aparelho: a coleta não pode travar por isso.
+   Guarda na memória enquanto o app está aberto. A chave de assinatura vale só nesta abertura,
+   e a pública viaja junto com cada coleta, então a Conferência continua conseguindo conferir. */
+function bancoNaMemoria() {
+  const regs = new Map(), chaves = new Map()
+  return {
+    async salvarRegistro(g) { regs.set(g.id, g) },
+    async registrosRecentes(n = 200) { return [...regs.values()].sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, n) },
+    async listarRegistros() { return [...regs.values()] },
+    async lerChaves(id) { return chaves.get(id) },
+    async salvarChaves(c) { chaves.set(c.id, c) },
+    async lerFoto() { return undefined },
+    async apagarFoto() {}
+  }
+}
+
 let aberto = null
 /* Abre uma vez por aparelho: banco local, chave de assinatura e o modelo (em segundo plano). */
 export function prepararColeta() {
   aberto ??= (async () => {
-    const banco = await BancoLocal.abrir()
+    let banco
+    try { banco = await Promise.race([BancoLocal.abrir(), new Promise((_, nao) => setTimeout(() => nao(new Error('o banco do aparelho não respondeu')), 4000))]) }
+    catch (e) { banco = bancoNaMemoria() }
     const identidade = await IdentidadeDispositivo.carregar(banco)
     aplicarRetencao(banco).catch(() => {}) // as fotos guardadas no aparelho somem depois do prazo
     return { banco, identidade }
