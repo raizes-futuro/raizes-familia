@@ -1,15 +1,15 @@
 /*
  * Configuração do piloto.
  *
- * DEMO (padrão): tudo funciona com dados de exemplo guardados no celular. Nenhum dinheiro se move.
- * Para usar o banco de verdade, gere o app com VITE_DEMO=nao. O passo a passo está em BACKEND.md.
+ * Padrão: ligado ao banco de verdade (o mesmo Supabase do painel). A coleta vai para a Conferência.
+ * DEMO só com VITE_DEMO=sim: dados de exemplo no celular, para demonstração. Nenhum dinheiro se move. Ver BACKEND.md.
  *
  * Carteira real e saque Pix (CARTEIRA_REAL) só podem ser ligados depois que o app estiver
  * numa conta de desenvolvedor de Organização na Play Store e a integração com a Decaf estiver pronta.
  */
 const env = import.meta.env || {}
 export const CONFIG = {
-  DEMO: env.VITE_DEMO !== 'nao',
+  DEMO: env.VITE_DEMO === 'sim',
 
   /* Backend (Supabase) */
   /* Vazio = usa o mesmo banco do painel (supabaseJson). Preencha as variáveis para apontar para o banco de teste. */
