@@ -256,13 +256,14 @@ export function TrocarPin({ set, close, toast }) {
   const [cod, setCod] = useState('')
   const [err, setErr] = useState(false)
   const [p1, setP1] = useState('')
+  const [naoBateu, setNaoBateu] = useState(false)
   if (etapa === 'novo') return (
     <>
       <Back onClick={close} />
       <h1 className="h1">{p1 ? 'Repita o novo PIN' : 'Crie um PIN novo'}</h1>
-      <Pin key={p1 ? 'b' : 'a'} label={p1 ? 'Repita os 4 números' : 'Escolha 4 números'} onDone={v => {
-        if (!p1) { if (/^(\d)\1{3}$/.test(v) || v === '1234') return false; setP1(v); return }
-        if (v !== p1) { setP1(''); return false }
+      <Pin key={p1 ? 'b' : 'a'} label={p1 ? 'Repita os 4 números' : naoBateu ? 'Não ficou igual. Crie o PIN de novo.' : 'Escolha 4 números'} onDone={v => {
+        if (!p1) { setNaoBateu(false); if (/^(\d)\1{3}$/.test(v) || '0123456789'.includes(v) || '9876543210'.includes(v)) return 'Esse é fácil de adivinhar. Escolha outros 4 números.'; setP1(v); return }
+        if (v !== p1) { setNaoBateu(true); setP1(''); return }
         set({ pin: v }); toast('PIN trocado. Use o novo PIN a partir de agora.'); close()
       }} />
     </>

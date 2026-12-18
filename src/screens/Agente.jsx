@@ -5,7 +5,7 @@ import { CONFIG } from '../config.js'
 import { brl, kg, falar } from '../lib/core.js'
 import { enfileirar } from '../lib/extras.js'
 import { gerarCodigoAcesso } from '../lib/api.js'
-import Lugar, { MATERIAIS } from '../components/Lugar.jsx'
+import RegistrarColeta from '../coleta/RegistrarColeta.jsx'
 import Recusados from '../components/Recusados.jsx'
 
 /* Quem pode gerar código de acesso: tem que bater com a função supabase/functions/gerar-codigo. */
@@ -28,7 +28,7 @@ export default function AgenteApp({ s, set, toast, msg, sair, online }) {
   const open = v => { setView(v); bodyRef.current && (bodyRef.current.scrollTop = 0) }
   const props = { s, set, A, setA, toast, go, open, close: () => setView(null) }
   const pend = A.saques.filter(x => x.status === 'pendente').length + (A.outros || []).length
-  const tabs = [['familias', 'Famílias', 'people'], ['entrega', 'Entrega', 'camera'], ['saques', REAL ? 'Pedidos' : 'Saques', 'pix'], ['codigos', 'Códigos', 'lock']]
+  const tabs = [['familias', 'Famílias', 'people'], ['entrega', 'Coleta', 'camera'], ['saques', REAL ? 'Pedidos' : 'Saques', 'pix'], ['codigos', 'Códigos', 'lock']]
   let body
   if (view?.t === 'familia') body = <FamiliaDet {...props} id={view.id} />
   else if (view?.t === 'cadastro' && REAL) body = <PedidoCadastro {...props} />
@@ -124,7 +124,7 @@ function FamiliaDet({ s, set, A, setA, id, close, toast, go }) {
       </div>
       {!f.consentimento && <div className="box red">Sem consentimento, a família não entra na base e não recebe. Leia o termo com a pessoa e registre.</div>}
       {!f.consentimento && <button className="cta" onClick={() => { setA({ familias: A.familias.map(x => x.id === id ? { ...x, consentimento: true } : x) }); toast('Consentimento registrado.') }}>Registrar consentimento agora</button>}
-      <button className="cta line" onClick={() => go('entrega')}><Icon n="camera" size={18} />Registrar entrega para esta família</button>
+      <button className="cta line" onClick={() => go('entrega')}><Icon n="camera" size={18} />Registrar coleta para esta família</button>
       <div className="sec">Acesso ao app</div>
       {code ? (
         <div className="card center">
@@ -228,35 +228,23 @@ function Cadastro({ s, set, A, close, toast }) {
 function EntregaAgente({ s, set, A, toast }) {
   const [fam, setFam] = useState('')
   const [q, setQ] = useState('')
-  const [foto, setFoto] = useState(null)
-  const [mat, setMat] = useState('')
-  const [peso, setPeso] = useState('')
-  const [local, setLocal] = useState('')
-  const p = parseFloat(String(peso).replace(',', '.')) || 0
-  const pronto = fam && foto && mat && p > 0 && p <= 500 && local.trim().length > 1
-  const reset = () => { setFam(''); setFoto(null); setMat(''); setPeso(''); setLocal('') }
+  const [vez, setVez] = useState(0) // recomeça a tela depois de cada registro
+  const f = A.familias.find(x => x.id === fam)
+  const escolha = <>
+    <span className="lbl">1. De quem é a coleta</span>
+    {REAL && A.familias.length > 12 && <input className="in" style={{ marginBottom: 10 }} value={q} onChange={e => setQ(e.target.value)} placeholder={BUSCA} aria-label="Buscar família" />}
+    <div className="chipsl">{A.familias.filter(x => x.consentimento && (x.id === fam || (x.nome + (x.codigo || '')).toLowerCase().includes(q.toLowerCase()))).map(x => <button key={x.id} className={'chip' + (fam === x.id ? ' on' : '')} onClick={() => setFam(x.id)} aria-pressed={fam === x.id}>{x.nome}{!x.celular ? ' · sem celular' : ''}</button>)}</div>
+  </>
   return (
     <>
-      <h1 className="h1">Registrar entrega</h1>
-      <p className="lead">Para quem não tem celular ou precisa de ajuda. A renda vai para a família escolhida.</p>
-      <span className="lbl">1. De quem é a entrega</span>
-      {REAL && A.familias.length > 12 && <input className="in" style={{ marginBottom: 10 }} value={q} onChange={e => setQ(e.target.value)} placeholder={BUSCA} aria-label="Buscar família" />}
-      <div className="chipsl">{A.familias.filter(f => f.consentimento && (f.id === fam || (f.nome + (f.codigo || '')).toLowerCase().includes(q.toLowerCase()))).map(f => <button key={f.id} className={'chip' + (fam === f.id ? ' on' : '')} onClick={() => setFam(f.id)}>{f.nome}{!f.celular ? ' · sem celular' : ''}</button>)}</div>
-      <span className="lbl">2. Foto da sacola</span>
-      <FotoInput value={foto} onChange={setFoto} />
-      <span className="lbl">3. Material</span>
-      <div className="chipsl">{MATERIAIS.map(m => <button key={m} className={'chip' + (mat === m ? ' on' : '')} onClick={() => setMat(m)}>{m}</button>)}</div>
-      <span className="lbl">4. Peso na balança (kg)</span>
-      <div className="numin"><button onClick={() => setPeso(String(Math.max(0, +(p - 0.5).toFixed(1))).replace('.', ','))}>−</button><input inputMode="decimal" value={peso} onChange={e => setPeso(e.target.value.replace(/[^0-9,.]/g, ''))} placeholder="0,0" aria-label="Peso em quilos" /><button onClick={() => setPeso(String(+(p + 0.5).toFixed(1)).replace('.', ','))}>+</button></div>
-      <span className="lbl">5. Local</span>
-      <Lugar value={local} onChange={setLocal} usados={A.registradas.map(r => r.local)} />
-      <button className="cta" disabled={!pronto} onClick={() => {
-        const f = A.familias.find(x => x.id === fam)
-        const { outbox } = enfileirar(s, 'entrega', { familiaId: fam, material: mat, kg: p, local: local.trim(), hash: foto.hash, foto: foto.data, porAgente: true }, 'ENT')
-        set({ outbox, agenteDados: { ...A, registradas: [{ familia: f.nome, material: mat, kg: p, local: local.trim(), quando: 'agora' }, ...A.registradas].slice(0, 30) } })
-        toast(`Entrega de ${kg(p)} registrada para ${f.nome}.`); reset()
-      }}>{pronto ? 'Registrar entrega' : 'Complete os 5 passos'}</button>
-      {A.registradas.length > 0 && <><div className="sec">{REAL ? 'Últimas que você registrou' : 'Registradas por você hoje'}</div><div className="card" style={{ padding: '4px 16px' }}>{A.registradas.map((r, i) => <div className="li" key={i}><span className="icb g-espera"><Icon n="bag" /></span><span className="t">{kg(r.kg)} de {r.material}<small>{r.familia} · {r.local}</small></span><span className="m c-bonus">{REAL ? 'Registrada' : 'Conferindo'}</span></div>)}</div></>}
+      <h1 className="h1">Registrar coleta</h1>
+      <p className="lead">Para quem não tem celular ou precisa de ajuda. A renda vai para a família escolhida, depois da conferência.</p>
+      <RegistrarColeta key={vez} passoInicial={2} antes={escolha} pronto={!!f} familia={f && { id: f.id, codigo: f.codigo || f.id }} usados={A.registradas.map(r => r.local)} rotuloBotao="Registrar coleta" aoTerminar={r => {
+        const { outbox } = enfileirar(s, 'coleta', r.coleta.payload, 'COL', r.coleta.id)
+        set({ outbox, agenteDados: { ...A, registradas: [{ familia: f.nome, material: r.nome, kg: r.kg, local: r.local, quando: 'agora' }, ...A.registradas].slice(0, 30) } })
+        toast(`Coleta de ${kg(r.kg)} registrada para ${f.nome}.`); setFam(''); setVez(v => v + 1)
+      }} />
+      {A.registradas.length > 0 && <><div className="sec">{REAL ? 'Últimas que você registrou' : 'Registradas por você hoje'}</div><div className="card" style={{ padding: '4px 16px' }}>{A.registradas.map((r, i) => <div className="li" key={i}><span className="icb g-espera"><Icon n="bag" /></span><span className="t">{kg(r.kg)} de {r.material}<small>{r.familia} · {r.local}</small></span><span className="m c-bonus">Na conferência</span></div>)}</div></>}
     </>
   )
 }

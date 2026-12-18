@@ -21,7 +21,9 @@
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@supabase/supabase-js": "^2.117.1",
+    "js-sha3": "^0.9.3",
     "jspdf": "^4.2.1",
+    "onnxruntime-web": "^1.31.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

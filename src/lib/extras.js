@@ -6,9 +6,9 @@ import { totaisMes } from './periodo.js'
 import { brl, kg } from './core.js'
 
 /* ---------- Fila offline ---------- */
-export function enfileirar(s, tipo, payload, prefixo = 'ENV') {
+export function enfileirar(s, tipo, payload, prefixo = 'ENV', id = null) {
   /* O id é único entre celulares: é ele que impede o banco de gravar duas vezes ou de confundir duas famílias. */
-  const item = { id: `${tipo.slice(0, 3)}-${crypto.randomUUID()}`, tipo, payload, familiaId: s.familiaId || null, criado: new Date().toISOString(), tentativas: 0, protocolo: novoProtocolo(prefixo) }
+  const item = { id: id || `${tipo.slice(0, 3)}-${crypto.randomUUID()}`, tipo, payload, familiaId: s.familiaId || null, criado: new Date().toISOString(), tentativas: 0, protocolo: novoProtocolo(prefixo) }
   return { item, outbox: [...(s.outbox || []), item] }
 }
 /* Envia o que está na fila sempre que houver internet. Tenta de novo a cada 20 s em caso de falha.

@@ -10,7 +10,7 @@ export default function FotoInput({ value, onChange, rotulo = 'Foto da sacola' }
     const f = ev.target.files && ev.target.files[0]; ev.target.value = ''
     if (!f) return
     setBusy(true)
-    try { const data = await lerFoto(f); const hash = await impressao(data); onChange({ data, hash }) } catch (e) { onChange(null) }
+    try { const data = await lerFoto(f); const hash = await impressao(data); onChange({ data, hash, arquivo: f }) } catch (e) { onChange(null) }
     setBusy(false)
   }
   return (

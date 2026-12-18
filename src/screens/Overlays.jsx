@@ -7,7 +7,8 @@ import { brl, kg, useOnline } from '../lib/core.js'
 import { enfileirar } from '../lib/extras.js'
 import { novaChave, novoIdBanco } from '../lib/api.js'
 import { meses, resumo } from '../lib/periodo.js'
-import Lugar, { MATERIAIS } from '../components/Lugar.jsx'
+import RegistrarColeta from '../coleta/RegistrarColeta.jsx'
+import { NOME_ENTREGA } from '../coleta/coleta.js'
 
 const Back = ({ onClick, label = 'Voltar' }) => <button className="bk" onClick={onClick}><Icon n="back" size={18} />{label}</button>
 
@@ -93,7 +94,7 @@ export function EntregaSheet({ s, set, id, close, toast }) {
         <span className="lbl">Tem uma foto que ajuda? (opcional)</span>
         <FotoInput value={foto} onChange={setFoto} rotulo="Ex.: a sacola, a balança ou o recibo do ponto" />
         <button className="cta" disabled={!motivo} onClick={() => {
-          const { item, outbox } = enfileirar(s, 'revisao', { entrega: id, motivo, texto: txt, foto: foto && foto.data, chave: novaChave(), idBanco: novoIdBanco(), desc: `${kg(e.kg)} de ${e.material}, ${e.data}` }, 'REV')
+          const { item, outbox } = enfileirar(s, 'revisao', { entrega: id, motivo, texto: txt, foto: foto && foto.data, chave: novaChave(), idBanco: novoIdBanco(), desc: `${kg(e.kg)} de ${e.material}, ${e.data}${e.deConferencia ? ` (coleta ${String(id).slice(0, 8)})` : ''}` }, 'REV')
           set({ outbox, contestacoes: [...s.contestacoes, { id: item.id, entrega: id, protocolo: item.protocolo, chave: item.payload.chave, motivo, texto: txt, quando: 'agora', status: 'em análise', linha: [{ quando: 'agora', txt: 'Pedido enviado' }] }] })
           close(); toast(`Pedido enviado. Protocolo ${item.protocolo}. Resposta em até 3 dias.`)
         }}>Enviar pedido</button>
@@ -239,27 +240,20 @@ export function Agente({ s, set, close, toast }) {
   )
 }
 
-/* ---------- Registrar entrega com foto ---------- */
-export function NovaEntrega({ s, set, close, go, toast }) {
+/* ---------- Registrar coleta com IA (src/coleta) ---------- */
+export function NovaEntrega({ s, set, close, go }) {
   const online = useOnline()
-  const [foto, setFoto] = useState(null)
-  const [mat, setMat] = useState('')
-  const [peso, setPeso] = useState('')
-  const [local, setLocal] = useState('')
-  const [ok, setOk] = useState(false)
-  const p = parseFloat(String(peso).replace(',', '.')) || 0
-  const pronto = foto && mat && p > 0 && p <= 500 && local.trim().length > 1
-  const step = d => setPeso(String(Math.max(0, +(p + d).toFixed(1))).replace('.', ','))
-  if (ok) return (
+  const [feito, setFeito] = useState(null)
+  if (feito) return (
     <div className="center">
       <div className="ok"><Icon n="check" size={40} /></div>
-      <h1 className="h1" style={{ marginTop: 18 }}>Entrega registrada!</h1>
-      <p className="lead">{online ? 'Agora a equipe confere a foto e o peso. Costuma levar até 2 dias. Você recebe um aviso quando for validada.' : 'Você está sem internet. A entrega ficou guardada no celular e vai sozinha quando o sinal voltar.'}</p>
+      <h1 className="h1" style={{ marginTop: 18 }}>Coleta registrada!</h1>
+      <p className="lead">{online ? 'Agora a coordenação confere a foto e o peso. Costuma levar até 2 dias. Você recebe um aviso quando for aprovada.' : 'Você está sem internet. A coleta ficou guardada no celular e vai sozinha quando o sinal voltar.'}</p>
       <div className="card" style={{ textAlign: 'left', padding: '4px 16px' }}>
-        <div className="kv"><span>Material</span><b>{mat}</b></div>
-        <div className="kv"><span>Peso</span><b>{kg(p)}</b></div>
-        <div className="kv"><span>Local</span><b>{local}</b></div>
-        <div className="kv"><span>Prova da foto</span><b className="mono">{foto.hash}</b></div>
+        <div className="kv"><span>Material</span><b>{feito.nome}</b></div>
+        <div className="kv"><span>Peso</span><b>{kg(feito.kg)}</b></div>
+        <div className="kv"><span>Local</span><b>{feito.local}</b></div>
+        <div className="kv"><span>Prova da coleta</span><b className="mono">{feito.coleta.prova}</b></div>
       </div>
       <button className="cta" onClick={() => go('entregas')}>Ver minhas entregas</button>
     </div>
@@ -267,24 +261,14 @@ export function NovaEntrega({ s, set, close, go, toast }) {
   return (
     <>
       <button className="bk" onClick={close}><Icon n="back" size={18} />Voltar</button>
-      <h1 className="h1">Registrar entrega</h1>
-      <p className="lead">Faça na hora, com a sacola na mão. Leva menos de um minuto.</p>
-      <span className="lbl">1. Foto da sacola</span>
-      <FotoInput value={foto} onChange={setFoto} rotulo="Mostre a sacola inteira, de perto" />
-      <span className="lbl">2. Material</span>
-      <div className="chipsl">{MATERIAIS.map(m => <button key={m} className={'chip' + (mat === m ? ' on' : '')} onClick={() => setMat(m)} aria-pressed={mat === m}>{m}</button>)}</div>
-      <span className="lbl">3. Peso (kg)</span>
-      <div className="numin"><button onClick={() => step(-0.5)} aria-label="Menos meio quilo">−</button><input inputMode="decimal" value={peso} onChange={e => setPeso(e.target.value.replace(/[^0-9,.]/g, ''))} placeholder="0,0" aria-label="Peso em quilos" /><button onClick={() => step(0.5)} aria-label="Mais meio quilo">+</button></div>
-      <p className="c-muted" style={{ fontSize: 'calc(12.5px * var(--z))', marginTop: 8 }}>Use o peso da balança do ponto. A equipe confere depois.</p>
-      <span className="lbl">4. Onde você coletou</span>
-      <Lugar value={local} onChange={setLocal} usados={s.entregas.map(e => e.local)} />
-      {!online && <div className="box aviso">Sem internet agora. Pode registrar: a entrega fica guardada e é enviada depois.</div>}
-      <button className="cta" disabled={!pronto} onClick={() => {
+      <h1 className="h1">Registrar coleta</h1>
+      <p className="lead">Faça na hora, com o material na mão. A IA ajuda a dizer qual é o material.</p>
+      <RegistrarColeta familia={{ id: s.familiaId, codigo: s.familia.id }} usados={s.entregas.map(e => e.local)} aoTerminar={r => {
         const hoje = new Date(); const d = String(hoje.getDate()).padStart(2, '0') + '/' + String(hoje.getMonth() + 1).padStart(2, '0')
-        const { item, outbox } = enfileirar(s, 'entrega', { material: mat, kg: p, local: local.trim(), hash: foto.hash, foto: foto.data }, 'ENT')
-        set({ outbox, entregas: [{ id: item.id, data: d, mes: hoje.getMonth() + 1, ano: hoje.getFullYear(), material: mat, kg: p, local: local.trim(), valor: 0, status: 'conferindo', validador: '', hash: foto.hash, foto: foto.data, fila: true }, ...s.entregas] })
-        setOk(true)
-      }}>{pronto ? 'Enviar entrega' : 'Complete os 4 passos'}</button>
+        const { outbox } = enfileirar(s, 'coleta', r.coleta.payload, 'COL', r.coleta.id)
+        set({ outbox, entregas: [{ id: r.coleta.id, data: d, mes: hoje.getMonth() + 1, ano: hoje.getFullYear(), material: NOME_ENTREGA[r.material], kg: r.kg, local: r.local, valor: 0, status: 'conferindo', validador: '', hash: r.coleta.prova, foto: r.foto.data, fila: true, deConferencia: true }, ...s.entregas] })
+        setFeito(r)
+      }} />
     </>
   )
 }
