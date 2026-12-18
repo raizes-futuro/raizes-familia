@@ -11,7 +11,7 @@ const Back = ({ onClick }) => <button className="bk" onClick={onClick}><Icon n="
 
 /* ---------- Agenda da ilha (aba) ---------- */
 export function Agenda({ s, set, toast }) {
-  const cor = { mutirao: 'g-green', feira: 'g-gold', roda: 'g-gray' }
+  const cor = { mutirao: 'g-green', feira: 'g-bonus', roda: 'g-gray' }
   const marcar = async g => {
     const vou = !g.vou
     set({ agenda: s.agenda.map(x => x.id === g.id ? { ...x, vou } : x) })
@@ -56,13 +56,13 @@ export function MinhaFamilia({ s, set, close, toast }) {
         {f.responsaveis.map(r => (
           <div className="li" key={r.id}>
             <span className="av">{r.nome.split(' ').map(x => x[0]).slice(0, 2).join('')}</span>
-            <span className="t">{r.nome}{r.voce && <span className="demo" style={{ marginLeft: 6, padding: '2px 7px' }}>você</span>}<small>{r.papel === 'titular' ? 'Titular da conta' : 'Responsável'} · {r.telefone}</small>{r.cuidaCriancas && <small className="c-gold" style={{ fontWeight: 700 }}>Recebe o bônus das crianças</small>}</span>
+            <span className="t">{r.nome}{r.voce && <span className="demo" style={{ marginLeft: 6, padding: '2px 7px' }}>você</span>}<small>{r.papel === 'titular' ? 'Titular da conta' : 'Responsável'} · {r.telefone}</small>{r.cuidaCriancas && <small className="c-bonus" style={{ fontWeight: 600 }}>Recebe o bônus das crianças</small>}</span>
           </div>
         ))}
       </div>
-      <div className="box sand"><b>Como funciona:</b> a renda da coleta vai para quem fez a entrega. O bônus do Fundo Infância vai para quem cuida das crianças no dia a dia, hoje <b>{cuida ? cuida.nome : 'ninguém definido'}</b>.</div>
+      <div className="box nota"><b>Como funciona:</b> a renda da coleta vai para quem fez a entrega. O bônus do Fundo Infância vai para quem cuida das crianças no dia a dia, hoje <b>{cuida ? cuida.nome : 'ninguém definido'}</b>.</div>
       {f.pedidoMudanca ? (
-        <div className="box gold"><b>Pedido de mudança em andamento.</b> {f.pedidoMudanca.para} passa a receber o bônus depois que a agente confirmar pessoalmente e a equipe aprovar. Protocolo {f.pedidoMudanca.protocolo}.</div>
+        <div className="box aviso"><b>Pedido de mudança em andamento.</b> {f.pedidoMudanca.para} passa a receber o bônus depois que a agente confirmar pessoalmente e a equipe aprovar. Protocolo {f.pedidoMudanca.protocolo}.</div>
       ) : !pedir ? (
         <>
           <button className="cta line" onClick={() => setPedir(true)}><Icon n="people" size={18} />As crianças mudaram de responsável</button>
@@ -75,7 +75,7 @@ export function MinhaFamilia({ s, set, close, toast }) {
           <button className={'opt' + (para === 'outra' ? ' on' : '')} onClick={() => setPara('outra')}><span className="radio" />Outra pessoa (a agente cadastra)</button>
           <label className="lbl" htmlFor="mot">O que mudou? (opcional)</label>
           <textarea id="mot" className="in" value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ex.: as crianças foram morar com a avó" />
-          <div className="box gold">Para proteger as crianças, a mudança só vale depois que a agente confirmar pessoalmente com as duas partes e a equipe aprovar. O bônus deste mês fica guardado enquanto isso.</div>
+          <div className="box aviso">Para proteger as crianças, a mudança só vale depois que a agente confirmar pessoalmente com as duas partes e a equipe aprovar. O bônus deste mês fica guardado enquanto isso.</div>
           <button className="cta" disabled={!para} onClick={() => {
             const { item, outbox } = enfileirar(s, 'mudanca_responsavel', { de: cuida?.nome, para, motivo }, 'MUD')
             set({ outbox, familia: { ...f, pedidoMudanca: { para: para === 'outra' ? 'A nova pessoa' : para, protocolo: item.protocolo } } })
@@ -108,7 +108,7 @@ export function Extrato({ s, close, toast }) {
       <div className="chipsl">{meses.map(([n, l]) => <button key={n} className={'chip' + (m === n ? ' on' : '')} onClick={() => setM(n)}>{l[0].toUpperCase() + l.slice(1)}</button>)}</div>
       <div className="card" style={{ padding: '4px 16px' }}>
         <div className="kv"><span>Pelo seu trabalho ({ent.length} entregas)</span><b className="c-work">{brl(trab)}</b></div>
-        <div className="kv"><span>Bônus dos filhos</span><b className="c-gold">{brl(bonus)}</b></div>
+        <div className="kv"><span>Bônus dos filhos</span><b className="c-bonus">{brl(bonus)}</b></div>
         <div className="kv"><span>Total recebido</span><b>{brl(trab + bonus)}</b></div>
         <div className="kv"><span>Saques no mês</span><b>−{brl(saque)}</b></div>
       </div>
@@ -117,7 +117,7 @@ export function Extrato({ s, close, toast }) {
       </div>
       <button className="cta" onClick={async () => { try { const n = await gerarExtratoPDF({ ...s, demo: CONFIG.DEMO }, m, nome); toast(`Extrato pronto: ${n}`) } catch (e) { toast('Não conseguimos gerar o PDF agora.') } }}><Icon n="out" size={18} />Baixar ou enviar em PDF</button>
       <button className={'cta ghost' + (fala ? ' speaking' : '')} onClick={ouvir}><Icon n={fala ? 'stop' : 'sound'} size={18} />{fala ? 'Parar' : 'Ouvir o extrato'}</button>
-      {CONFIG.DEMO && <div className="box gold">Na versão de teste, o PDF sai marcado como exemplo e não vale como comprovante.</div>}
+      {CONFIG.DEMO && <div className="box aviso">Na versão de teste, o PDF sai marcado como exemplo e não vale como comprovante.</div>}
     </>
   )
 }
@@ -129,20 +129,20 @@ export function Revisoes({ s, close, open }) {
       <Back onClick={close} />
       <h1 className="h1">Minhas revisões</h1>
       <p className="lead">Os pedidos que você fez quando não concordou com uma entrega, e a resposta da equipe.</p>
-      {!s.contestacoes.length && <div className="box sand">Você ainda não pediu nenhuma revisão.</div>}
+      {!s.contestacoes.length && <div className="box nota">Você ainda não pediu nenhuma revisão.</div>}
       {s.contestacoes.slice().reverse().map(c => {
         const e = s.entregas.find(x => x.id === c.entrega)
         const dec = c.status === 'decidida'
         return (
           <div className="card" key={c.id || c.entrega}>
-            <div className="row2" style={{ alignItems: 'center' }}><b>{e ? `${kg(e.kg)} de ${e.material}` : 'Entrega'}</b><span className={'tag ' + (dec ? (c.resultado === 'aceita' ? 'g-green' : 'g-red') : 'g-gold')}>{dec ? (c.resultado === 'aceita' ? 'Aceita' : 'Não aceita') : 'Em análise'}</span></div>
+            <div className="row2" style={{ alignItems: 'center' }}><b>{e ? `${kg(e.kg)} de ${e.material}` : 'Entrega'}</b><span className={'tag ' + (dec ? (c.resultado === 'aceita' ? 'g-green' : 'g-red') : 'g-espera')}>{dec ? (c.resultado === 'aceita' ? 'Aceita' : 'Não aceita') : 'Em análise'}</span></div>
             <p className="lead" style={{ marginTop: 2 }}>Protocolo {c.protocolo || 'em envio'} · {c.motivo}</p>
             <div className="tl2">
               {(c.linha || [{ quando: c.quando, txt: 'Pedido enviado' }]).map((l, i) => <div key={i}>{l.txt}<small>{l.quando}</small></div>)}
               {!dec && <div className="pend">Resposta da equipe<small>em até 3 dias</small></div>}
             </div>
             {dec && <>
-              <div className={'box ' + (c.resultado === 'aceita' ? 'green' : 'sand')}><b>Decisão:</b> {c.decisao}{c.credito ? <> <b>{brl(c.credito)} creditados.</b></> : null}</div>
+              <div className={'box ' + (c.resultado === 'aceita' ? 'green' : 'nota')}><b>Decisão:</b> {c.decisao}{c.credito ? <> <b>{brl(c.credito)} creditados.</b></> : null}</div>
               <p className="c-muted" style={{ fontSize: 'calc(12.5px * var(--z))', marginTop: 8 }}>Quem decidiu: {c.quem}</p>
               {c.resultado !== 'aceita' && <button className="why" onClick={() => open('ouvidoria')}><Icon n="flag" size={16} />Não concordo com a decisão</button>}
             </>}
@@ -195,7 +195,7 @@ export function Ouvidoria({ s, set, close, toast }) {
 /* ---------- Pesquisa do mês ---------- */
 export function Pesquisa({ s, set, close, toast }) {
   const [r, setR] = useState({ prazo: null, ajuda: null, facil: null, texto: '' })
-  const Sim = ({ k }) => <div className="acts" style={{ marginTop: 8 }}>{[['sim', 'Sim'], ['nao', 'Não']].map(([v, l]) => <button key={v} className={r[k] === v ? 'p' : 's'} style={r[k] === v ? { background: 'var(--green)', color: '#fff' } : { background: 'var(--card)', color: 'var(--ink)', boxShadow: '0 1px 2px var(--line)' }} onClick={() => setR({ ...r, [k]: v })}>{l}</button>)}</div>
+  const Sim = ({ k }) => <div className="acts" style={{ marginTop: 8 }}>{[['sim', 'Sim'], ['nao', 'Não']].map(([v, l]) => <button key={v} className={r[k] === v ? 'on' : ''} aria-pressed={r[k] === v} onClick={() => setR({ ...r, [k]: v })}>{l}</button>)}</div>
   const Esc = ({ k, lab }) => <div className="scale">{[1, 2, 3, 4, 5].map(n => <button key={n} className={r[k] === n ? 'on' : ''} onClick={() => setR({ ...r, [k]: n })}>{n}<small>{n === 1 ? lab[0] : n === 5 ? lab[1] : ''}</small></button>)}</div>
   return (
     <>
@@ -236,7 +236,7 @@ export function Canais({ s, set, close, toast }) {
         <Row k="sms" t="SMS" d="Mensagem de texto comum, funciona em qualquer celular" i="phone" />
       </div>
       <button className="cta line" onClick={async () => { const ok = await avisarNoCelular('Teste de aviso', 'Se você está vendo isto, os avisos estão funcionando.'); toast(ok ? 'Aviso de teste enviado.' : 'Libere as notificações nas configurações do celular.') }}><Icon n="bell" size={18} />Mandar um aviso de teste</button>
-      <div className="box sand">Nenhum aviso pede PIN, senha ou dinheiro. Se receber algo assim, é golpe.</div>
+      <div className="box nota">Nenhum aviso pede PIN, senha ou dinheiro. Se receber algo assim, é golpe.</div>
     </>
   )
 }
@@ -266,7 +266,7 @@ export function TrocarPin({ set, close, toast }) {
       <label className="lbl" htmlFor="tp">Código da agente</label>
       <input id="tp" className="in" inputMode="numeric" maxLength={6} value={cod} onChange={e => { setCod(e.target.value.replace(/\D/g, '')); setErr(false) }} placeholder="4 a 6 números" />
       {err && <div className="box red">Código não confere ou já foi usado. Peça um novo à agente.</div>}
-      {CONFIG.DEMO && <div className="box sand">No teste, use o código <b>{CONFIG.codigoDemo}</b>.</div>}
+      {CONFIG.DEMO && <div className="box nota">No teste, use o código <b>{CONFIG.codigoDemo}</b>.</div>}
       <button className="cta" disabled={cod.length < 4} onClick={async () => (await validarCodigoTrocaPin(cod)) ? setEtapa('novo') : setErr(true)}>Continuar</button>
     </>
   )

@@ -6,7 +6,7 @@ Textos prontos para colar no Play Console, em **Presença na loja > Página prin
 Raízes Família
 
 ## Descrição curta (até 80 caracteres)
-Suas entregas, o bônus dos seus filhos e a ajuda do Instituto Vivá.
+Suas entregas, o bônus dos seus filhos e a ajuda do Raízes do Futuro.
 
 ## Descrição completa (até 4.000 caracteres)
 
@@ -26,12 +26,12 @@ No aplicativo você:
 • Registra entregas com foto, mesmo sem internet.
 • Acompanha a agenda de mutirões e feiras da ilha.
 • Baixa o extrato do mês em PDF ou ouve em áudio.
-• Fala com a agente do Instituto Vivá ou com a ouvidoria, que é independente.
-• Agentes do Instituto Vivá usam o mesmo app para cadastrar famílias e atender quem não tem celular.
+• Fala com a agente do Raízes do Futuro ou com a ouvidoria, que é independente.
+• Agentes do Raízes do Futuro usam o mesmo app para cadastrar famílias e atender quem não tem celular.
 
 Feito para funcionar em celular simples e com internet fraca: o app mostra o último saldo salvo mesmo sem sinal.
 
-Sua conta é protegida por PIN, e ninguém do projeto pede esse número. Os documentos dos seus filhos ficam com o Instituto Vivá; no aplicativo aparece só se estão em dia.
+Sua conta é protegida por PIN, e ninguém do projeto pede esse número. Os documentos dos seus filhos ficam com a equipe do Raízes; no aplicativo aparece só se estão em dia.
 
 O Raízes do Futuro é o projeto vencedor do Youth Challenge Blockchain, do UNICEF Brasil.
 

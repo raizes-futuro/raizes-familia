@@ -2,5 +2,5 @@
   "appId": "br.org.raizesdofuturo.familia",
   "appName": "Raízes Família",
   "webDir": "dist",
-  "android": { "backgroundColor": "#f6f2e8" }
+  "android": { "backgroundColor": "#f3f5f0" }
 }

@@ -65,7 +65,7 @@ export default function Onboarding({ s, set }) {
           {metodo === 'sms' && <button className="why" onClick={() => { setEnviado(false); setCod('') }}>Não chegou? Mandar de novo</button>}
         </>}
         {codErr && <div className="box red">{typeof codErr === 'string' ? codErr : `Código não confere. Peça um novo para a agente ${CONFIG.agente.nome}.`}</div>}
-        {CONFIG.DEMO && <div className="box sand">No teste: família usa o código <b>{CONFIG.codigoDemo}</b>. Para ver o <b>modo agente</b>, use <b>{CONFIG.codigoAgenteDemo}</b>.</div>}
+        {CONFIG.DEMO && <div className="box nota">No teste: família usa o código <b>{CONFIG.codigoDemo}</b>. Para ver o <b>modo agente</b>, use <b>{CONFIG.codigoAgenteDemo}</b>.</div>}
         <div style={{ flex: 1 }} />
         <button className="cta" disabled={!valido || cod.length < 4 || busy} onClick={entrar}>{busy ? 'Conferindo...' : 'Continuar'}</button>
       </div>
