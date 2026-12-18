@@ -8,7 +8,9 @@ import { enfileirar } from '../lib/extras.js'
 import { novaChave, novoIdBanco } from '../lib/api.js'
 import { meses, resumo } from '../lib/periodo.js'
 import RegistrarColeta from '../coleta/RegistrarColeta.jsx'
-import { NOME_ENTREGA } from '../coleta/coleta.js'
+import { NOME_ENTREGA, filaDaColeta } from '../coleta/coleta.js'
+import { aceiteVale } from '../coleta/termo.js'
+import { TEXTOS_CONSENTIMENTO } from '../data.js'
 
 const Back = ({ onClick, label = 'Voltar' }) => <button className="bk" onClick={onClick}><Icon n="back" size={18} />{label}</button>
 
@@ -150,8 +152,15 @@ export function Privacidade({ s, set, close, toast }) {
   const [confirma, setConfirma] = useState(null)
   /* A equipe precisa saber: a mudança vai como pedido, e é ela que aplica no painel. */
   const mudar = (k, on) => {
-    const { outbox } = enfileirar(s, 'pedido', { tipo: 'autorizacao', autorizacao: k, ligada: on }, 'AUT')
-    set({ outbox, consentimentos: { ...s.consentimentos, [k]: { ...s.consentimentos[k], on } } })
+    let { outbox } = enfileirar(s, 'pedido', { tipo: 'autorizacao', autorizacao: k, ligada: on }, 'AUT')
+    let aceiteTermo = s.aceiteTermo
+    /* Desligar as fotos retira o aceite do termo de quem coleta: as fotos que ainda não subiram ficam no celular.
+       Ligar de novo não aceita sozinho: o termo aparece na próxima coleta. */
+    if (k === 'fotos' && !on && aceiteVale(aceiteTermo)) {
+      aceiteTermo = { ...aceiteTermo, retiradoEm: new Date().toISOString() }
+      outbox = enfileirar({ ...s, outbox: outbox.filter(x => x.tipo !== 'foto') }, 'retirada', { id: aceiteTermo.id, retiradoEm: aceiteTermo.retiradoEm }, 'RET').outbox
+    }
+    set({ outbox, aceiteTermo, consentimentos: { ...s.consentimentos, [k]: { ...s.consentimentos[k], on } } })
   }
   const tog = k => {
     const c = s.consentimentos[k]
@@ -167,7 +176,7 @@ export function Privacidade({ s, set, close, toast }) {
       <div className="card" style={{ padding: '4px 16px' }}>
         {Object.entries(s.consentimentos).map(([k, c]) => (
           <button className="li" key={k} onClick={() => tog(k)} role="switch" aria-checked={c.on}>
-            <span className="t">{c.titulo}<small>{c.texto}</small></span>
+            <span className="t">{(TEXTOS_CONSENTIMENTO[k] || c).titulo}<small>{(TEXTOS_CONSENTIMENTO[k] || c).texto}</small></span>
             <span className={'sw' + (c.on ? ' on' : '') + (c.obrigatorio ? ' lock' : '')} />
           </button>
         ))}
@@ -177,7 +186,7 @@ export function Privacidade({ s, set, close, toast }) {
           <b>Desligar "{s.consentimentos[confirma].titulo}"?</b>
           {confirma === 'filhos' && ' Sem essa autorização, a equipe do Raízes não confere as comprovações e o bônus dos filhos para de ser liberado. O que já está guardado não se perde.'}
           {confirma === 'avisos' && ' Você deixa de receber mensagens. Continua vendo tudo no app.'}
-          {confirma === 'fotos' && ' Sem a foto, as próximas entregas precisam ser conferidas pessoalmente pela agente.'}
+          {confirma === 'fotos' && ' Sem essa autorização, você não consegue registrar coletas no app. A agente pode registrar por você. O que você já recebeu continua seu.'}
           <div className="acts" style={{ marginTop: 12 }}>
             <button onClick={() => setConfirma(null)}>Manter</button>
             <button className="sair" onClick={() => { mudar(confirma, false); setConfirma(null); toast('Autorização desligada. A equipe vai ser avisada.') }}>Desligar</button>
@@ -263,9 +272,9 @@ export function NovaEntrega({ s, set, close, go }) {
       <button className="bk" onClick={close}><Icon n="back" size={18} />Voltar</button>
       <h1 className="h1">Registrar coleta</h1>
       <p className="lead">Faça na hora, com o material na mão. A IA ajuda a dizer qual é o material.</p>
-      <RegistrarColeta familia={{ id: s.familiaId, codigo: s.familia.id }} usados={s.entregas.map(e => e.local)} aoTerminar={r => {
+      <RegistrarColeta s={s} set={set} familia={{ id: s.familiaId, codigo: s.familia.id }} usados={s.entregas.map(e => e.local)} aoTerminar={r => {
         const hoje = new Date(); const d = String(hoje.getDate()).padStart(2, '0') + '/' + String(hoje.getMonth() + 1).padStart(2, '0')
-        const { outbox } = enfileirar(s, 'coleta', r.coleta.payload, 'COL', r.coleta.id)
+        const outbox = filaDaColeta(s, r.coleta, r.comFoto, enfileirar)
         set({ outbox, entregas: [{ id: r.coleta.id, data: d, mes: hoje.getMonth() + 1, ano: hoje.getFullYear(), material: NOME_ENTREGA[r.material], kg: r.kg, local: r.local, valor: 0, status: 'conferindo', validador: '', hash: r.coleta.prova, foto: r.foto.data, fila: true, deConferencia: true }, ...s.entregas] })
         setFeito(r)
       }} />

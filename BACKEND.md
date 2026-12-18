@@ -25,6 +25,7 @@ Cria um Postgres local com as migrações do painel (pasta `raizes-do-futuro-mvp
 ## 2. Testar num projeto Supabase separado
 1. Crie um projeto novo, só de teste, na região São Paulo.
 2. No SQL Editor, rode nesta ordem, do repositório do painel: `supabase/schema.sql`, as migrações `01` a `07`, a `09`, a `11` e a `12`. Depois, deste repositório, `supabase/schema-complemento.sql` e `supabase/coleta-com-ia.sql` (a coleta com IA: a família envia a própria coleta para a Conferência).
+   Para as fotos irem para a coordenação (conferência e retreino da IA): rode também as migrações `08` e `10` do painel e, depois, `supabase/fotos-da-familia.sql` deste repositório. O envio só liga com `VITE_ENVIAR_FOTOS=sim` (no painel, quando o app usa o `supabase.json` dele; aqui, quando usa as variáveis de teste) e com o termo de quem coleta liberado em `src/coleta/termo.js`, que tem de ter o mesmo texto do painel.
 3. Publique as funções e crie o segredo (mínimo de 32 caracteres):
    ```bash
    npx supabase login

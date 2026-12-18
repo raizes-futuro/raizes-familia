@@ -30,15 +30,27 @@ export async function criarBanco() {
     grant usage on schema auth, public to anon, authenticated, service_role;
     alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
     alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-    alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;`)
+    alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+    -- O Storage do Supabase, só no que as regras das fotos usam: a linha de cada arquivo, com RLS.
+    create schema storage;
+    create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text not null,
+      owner uuid default auth.uid(), created_at timestamptz default now(), unique (bucket_id, name));
+    alter table storage.objects enable row level security;
+    grant usage on schema storage to anon, authenticated, service_role;
+    grant select, insert on storage.objects to authenticated; grant all on storage.objects to service_role;`)
   const M = path.join(PAINEL, 'supabase/migracoes')
+  /* As fotos para a coordenação (08 e 10) entram quando o painel tem a 10 (o termo de quem coleta). */
+  const comFotos = fs.existsSync(path.join(M, '10-aceite-de-quem-coleta.sql'))
   await db.exec(fs.readFileSync(path.join(PAINEL, 'supabase/schema.sql'), 'utf8'))
-  for (const f of fs.readdirSync(M).sort()) if (/^(0[1-79]|1[12])-/.test(f)) await db.exec(fs.readFileSync(path.join(M, f), 'utf8')) // 08 e 10 são das fotos da coordenação
+  for (const f of fs.readdirSync(M).sort()) if ((comFotos ? /^(0\d|1[0-2])-/ : /^(0[1-79]|1[12])-/).test(f)) await db.exec(fs.readFileSync(path.join(M, f), 'utf8')) // 08 e 10 são das fotos da coordenação
   const complemento = fs.readFileSync(path.join(RAIZ, 'supabase/schema-complemento.sql'), 'utf8')
   await db.exec(complemento); await db.exec(complemento) // tem de poder rodar duas vezes
   /* A coleta com IA do app precisa da migração 12 do painel (a coluna familia_id da coleta). */
   const [m12] = (await db.query(`select 1 from information_schema.columns where table_name = 'evidencias_coleta' and column_name = 'familia_id'`)).rows
   if (m12) { const ia = fs.readFileSync(path.join(RAIZ, 'supabase/coleta-com-ia.sql'), 'utf8'); await db.exec(ia); await db.exec(ia) }
+  if (m12 && comFotos) { const f = fs.readFileSync(path.join(RAIZ, 'supabase/fotos-da-familia.sql'), 'utf8'); await db.exec(f); await db.exec(f) }
+  db.comFotos = Boolean(m12 && comFotos)
   return db
 }
 
@@ -72,10 +84,23 @@ export async function subir({ porta = 0 } = {}) {
     if (estado.fora === 'mudo') return
     if (estado.fora) return r.socket.destroy()
     try {
-      const j = corpo ? JSON.parse(corpo) : {}
       const tok = (q.headers.authorization || '').replace('Bearer ', '')
       const quem = tok === SERVICO ? 'servico' : sessoes.get(tok) || 'anon'
       const [, parte, , ...resto] = u.pathname.split('/'), alvo = resto.join('/')
+
+      /* Storage: subir arquivo. Responde como o Supabase: 400 com o statusCode de verdade no corpo. */
+      if (parte === 'storage' && q.method === 'POST' && alvo.startsWith('object/')) {
+        const [, balde, ...nome] = alvo.split('/')
+        try {
+          await como(quem, `insert into storage.objects (bucket_id, name) values (${lit(balde)}, ${lit(decodeURIComponent(nome.join('/')))})`)
+          return ok({ Key: `${balde}/${nome.join('/')}` })
+        } catch (e) {
+          if (e.code === '23505') return ok({ statusCode: '409', error: 'Duplicate', message: 'The resource already exists' }, 400)
+          if (e.code === '42501') return ok({ statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' }, 400)
+          throw e
+        }
+      }
+      const j = corpo ? JSON.parse(corpo) : {}
 
       if (parte === 'functions') {
         const h = funcoes[alvo]; if (!h) return ok({}, 404)
@@ -116,6 +141,7 @@ export async function subir({ porta = 0 } = {}) {
       const filtros = [...u.searchParams].filter(([k]) => !['select', 'order', 'limit', 'columns', 'on_conflict'].includes(k)).map(([k, v]) => {
         if (v.startsWith('eq.')) return `${col(k)} = ${lit(v.slice(3))}`
         if (v.startsWith('in.(')) return `${col(k)} in (${v.slice(4, -1).split(',').map(lit)})`
+        if (v === 'is.null') return `${col(k)} is null`
         throw new Error('filtro não imitado: ' + v)
       })
       const onde = filtros.length ? ' where ' + filtros.join(' and ') : ''
@@ -132,6 +158,10 @@ export async function subir({ porta = 0 } = {}) {
         const [pk] = await admin(`select a.attname from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey) where i.indrelid = '${t}'::regclass and i.indisprimary`)
         await como(quem, `insert into ${t} (${ks.map(col)}) values ${l.map(o => `(${ks.map(k => lit(o[k]))})`)}${juntar ? ` on conflict (${pk.attname}) do update set ${ks.map(k => `${col(k)} = excluded.${col(k)}`)}` : ignorar ? ` on conflict (${pk.attname}) do nothing` : ''}`)
         return ok(null, 201)
+      }
+      if (q.method === 'PATCH') {
+        await como(quem, `update ${t} set ${Object.entries(j).map(([k, v]) => `${col(k)} = ${lit(v)}`)}${onde}`)
+        return ok(null, 204)
       }
       return ok({}, 405)
     } catch (e) {

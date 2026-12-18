@@ -18,11 +18,17 @@ const protocolo = p => `${p}-${new Date().toISOString().slice(5, 10).replace('-'
 let config = null
 async function lerConfig() {
   if (config) return config
-  if (CONFIG.supabaseUrl && CONFIG.supabaseAnonKey) return (config = { url: CONFIG.supabaseUrl, anonKey: CONFIG.supabaseAnonKey })
+  if (CONFIG.supabaseUrl && CONFIG.supabaseAnonKey) return (config = { url: CONFIG.supabaseUrl, anonKey: CONFIG.supabaseAnonKey, enviarFotos: CONFIG.enviarFotosTeste })
   const r = await comLimite(CONFIG.supabaseJson, { cache: 'no-store' })
   if (!r.ok) throw new Error('Não achei a configuração do servidor.')
   const j = await r.json()
-  return (config = { url: j.url, anonKey: j.anonKey })
+  // a mesma chave do painel e do app de campo: só `true` liga o envio de fotos
+  return (config = { url: j.url, anonKey: j.anonKey, enviarFotos: j.enviarFotos === true })
+}
+/* O envio das fotos para a coordenação está ligado? Sem internet, vale o que já foi lido. */
+export async function fotosLigadas() {
+  if (!backendAtivo()) return false
+  try { return (await lerConfig()).enviarFotos === true } catch (e) { return false }
 }
 /* Com sinal ruim a chamada pode ficar pendurada para sempre. Depois de 20 s ela conta como falha e o app tenta de novo. */
 const comLimite = (url, op = {}) => {
@@ -223,13 +229,31 @@ export async function enviar(item) {
       p_familia: p.porAgente ? p.familiaId : null
     }))
     /* Coleta com IA: vai para a Conferência da coordenação, igual à do app de campo.
-       A família só envia em nome dela; a equipe informa a família. A foto fica no celular. */
+       A família só envia em nome dela; a equipe informa a família. A foto vai depois, como item próprio da fila. */
     case 'coleta': {
       const { registro: r, dataLote } = p
       /* A família que registrou antes de o app ler os dados dela ainda não sabe o próprio número: o banco diz. */
       let familiaId = p.familiaId ?? item.familiaId ?? null
       if (familiaId === null) { const m = await s.rpc('app_minha_familia'); if (m.error) throw m.error; familiaId = m.data }
       return gravar(s.from('evidencias_coleta').insert(linhaDaColeta({ registro: r, dataLote }, familiaId)))
+    }
+    /* O termo de quem coleta: aceite e retirada são da pessoa, na conta dela (migração 10 do painel). */
+    case 'aceite': return gravar(s.from('aceites_coletor').insert({ id: p.id, user_id: uid, versao_termo: p.versao, termo_hash: p.hash, aceito_em: p.aceitoEm }))
+    case 'retirada': return gravar(s.from('aceites_coletor').update({ retirado_em: p.retiradoEm }).eq('id', p.id).is('retirado_em', null))
+    /* A foto da coleta, para a Conferência e o retreino da IA. Sobe a cópia regravada, sem os dados da câmera. */
+    case 'foto': {
+      const { fotoParaEnvio, fotoEnviada } = await import('../coleta/coleta.js')
+      const jpeg = await fotoParaEnvio(p.coleta)
+      if (!jpeg) return // o prazo do celular já apagou a foto
+      const { error } = await s.storage.from('fotos-coleta').upload(`${p.coleta}.jpg`, jpeg, { contentType: 'image/jpeg', upsert: false })
+      const st = Number(error?.statusCode || error?.status || 0)
+      if (error && !(st === 409 || /duplicate|already exists/i.test(error.message))) {
+        /* Rede, servidor fora ou sessão vencida: tenta de novo. Recusa do armazenamento (regra, aceite
+           retirado, coleta que não chegou): só a foto fica de fora. A coleta já está no banco e a fila não pode travar. */
+        if (!st || st === 401 || st >= 500) throw error
+        console.warn('[foto] recusada pelo armazenamento', p.coleta, st, error.message); return
+      }
+      return fotoEnviada(p.coleta)
     }
     case 'ouvidoria': return gravar(s.from('app_ouvidoria').insert({ id_local: item.id, tipo: p.tipo, texto: p.texto, anonimo: p.anonimo, autor: p.anonimo ? null : uid, protocolo: item.protocolo, evid_hash: await digital(p.foto) }))
     case 'pesquisa': return gravar(s.from('app_pesquisa_respostas').insert({ id_local: item.id, respostas: p }))

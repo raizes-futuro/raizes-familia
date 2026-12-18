@@ -6,6 +6,7 @@ import { brl, kg, falar } from '../lib/core.js'
 import { enfileirar } from '../lib/extras.js'
 import { gerarCodigoAcesso } from '../lib/api.js'
 import RegistrarColeta from '../coleta/RegistrarColeta.jsx'
+import { filaDaColeta } from '../coleta/coleta.js'
 import Recusados from '../components/Recusados.jsx'
 
 /* Quem pode gerar código de acesso: tem que bater com a função supabase/functions/gerar-codigo. */
@@ -239,8 +240,8 @@ function EntregaAgente({ s, set, A, toast }) {
     <>
       <h1 className="h1">Registrar coleta</h1>
       <p className="lead">Para quem não tem celular ou precisa de ajuda. A renda vai para a família escolhida, depois da conferência.</p>
-      <RegistrarColeta key={vez} passoInicial={2} antes={escolha} pronto={!!f} familia={f && { id: f.id, codigo: f.codigo || f.id }} usados={A.registradas.map(r => r.local)} rotuloBotao="Registrar coleta" aoTerminar={r => {
-        const { outbox } = enfileirar(s, 'coleta', r.coleta.payload, 'COL', r.coleta.id)
+      <RegistrarColeta key={vez} s={s} set={set} passoInicial={2} antes={escolha} pronto={!!f} familia={f && { id: f.id, codigo: f.codigo || f.id }} usados={A.registradas.map(r => r.local)} rotuloBotao="Registrar coleta" aoTerminar={r => {
+        const outbox = filaDaColeta(s, r.coleta, r.comFoto, enfileirar)
         set({ outbox, agenteDados: { ...A, registradas: [{ familia: f.nome, material: r.nome, kg: r.kg, local: r.local, quando: 'agora' }, ...A.registradas].slice(0, 30) } })
         toast(`Coleta de ${kg(r.kg)} registrada para ${f.nome}.`); setFam(''); setVez(v => v + 1)
       }} />
