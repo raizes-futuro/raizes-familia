@@ -1,4 +1,4 @@
-/* Dados de demonstração. Com o backend ligado, estes dados vêm do Supabase (veja src/lib/api.js). */
+/* Dados de demonstração. Com o banco ligado o app começa com VAZIO e enche com os dados do servidor (veja src/lib/api.js). */
 export const SEED = {
   papel: null, // 'familia' | 'agente'
   familia: {
@@ -94,4 +94,19 @@ export const SEED = {
     codigos: [],
     mudancas: []
   }
+}
+
+/* Ponto de partida do app ligado ao banco. Nada de exemplo aqui. */
+export const VAZIO = {
+  papel: null,
+  familia: { id: '', nome: '', apelido: '', comunidade: '', criancas: 0, responsaveis: [], pedidoMudanca: null },
+  saldo: 0,
+  entregas: [], filhos: [], movimentos: [], avisos: [], agenda: [], pontos: [],
+  condicoesMes: [], bonusGuardado: 0, presencas: {}, avisosLidos: {},
+  canais: { app: true },
+  consentimentos: SEED.consentimentos,
+  contestacoes: [], ouvidoria: [],
+  pesquisa: { mes: '', respondida: false, respostas: null },
+  outbox: [], recusados: [], pedidos: [],
+  agenteDados: { familias: [], saques: [], outros: [], registradas: [], codigos: [], mudancas: [], apelidos: {} }
 }

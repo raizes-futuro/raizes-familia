@@ -1,0 +1,10 @@
+# Só o que as funções precisam. Cada função confere a permissão por dentro;
+# entrar-com-codigo é chamada antes de existir sessão.
+[functions.entrar-com-codigo]
+verify_jwt = false
+[functions.gerar-codigo]
+verify_jwt = true
+[functions.validar-troca-pin]
+verify_jwt = true
+[functions.enviar-aviso]
+verify_jwt = true

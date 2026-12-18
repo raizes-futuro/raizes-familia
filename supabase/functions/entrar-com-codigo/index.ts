@@ -1,36 +1,36 @@
-// Entrar com o código de uso único gerado pela agente.
-// Confere o código (guardado só como hash), marca como usado e devolve a SESSÃO pronta
-// (access_token e refresh_token). A senha temporária nunca sai do servidor e é trocada a cada uso.
-import { createClient } from 'npm:@supabase/supabase-js@2'
+// A família entra com o telefone e o código que a agente passou. Devolve a sessão pronta.
+// O login criado usa um endereço inventado: nem nome nem telefone vão para o banco.
+import { admin, hashCodigo, hashContato, publico, responder, servir, telefoneValido } from '../_compartilhado/base.ts'
 
-const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
-const publico = () => createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { auth: { persistSession: false } })
-const hash = async (t: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))).map(b => b.toString(16).padStart(2, '0')).join('')
-
-Deno.serve(async req => {
+servir(async req => {
   const { telefone, codigo } = await req.json().catch(() => ({}))
-  if (!telefone || !/^\d{4,6}$/.test(String(codigo))) return Response.json({ ok: false }, { status: 400 })
+  if (!telefoneValido(telefone) || !/^\d{6}$/.test(String(codigo))) return responder({ ok: false }, 400)
+  const contato = await hashContato(telefone)
+  const { data: usos, error } = await admin.rpc('app_usar_codigo', {
+    p_contato_hash: contato, p_codigo_hash: await hashCodigo(contato, String(codigo)), p_finalidade: 'entrar'
+  })
+  if (error) throw new Error(error.message)
+  const uso = usos?.[0]
+  if (!uso) return responder({ ok: false }, 401)
 
-  const { data: cod } = await admin.from('app_codigos_acesso').select('*')
-    .eq('telefone', telefone).eq('finalidade', 'entrar').is('usado_em', null).gt('expira_em', new Date().toISOString())
-    .order('expira_em', { ascending: false }).limit(1).maybeSingle()
-  if (!cod || cod.codigo_hash !== await hash(`${telefone}:${codigo}`)) return Response.json({ ok: false }, { status: 401 })
-
-  // encontra ou cria o usuário pelo telefone
-  const { data: lista } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 })
-  let user = lista?.users.find(u => u.phone === telefone.replace('+', ''))
-  const senhaTemporaria = crypto.randomUUID()
-  if (!user) {
-    const r = await admin.auth.admin.createUser({ phone: telefone, phone_confirm: true, password: senhaTemporaria })
-    user = r.data.user!
-  } else {
-    await admin.auth.admin.updateUserById(user.id, { password: senhaTemporaria })
+  const { data: antigo } = await admin.from('app_acesso_familia').select('user_id').eq('contato_hash', contato).maybeSingle()
+  let id = antigo?.user_id as string | undefined, email: string | undefined
+  if (id) email = (await admin.auth.admin.getUserById(id)).data.user?.email
+  else {
+    email = `familia-${crypto.randomUUID()}@familia.invalid`
+    const r = await admin.auth.admin.createUser({ email, email_confirm: true })
+    if (r.error) throw new Error(r.error.message)
+    id = r.data.user!.id
   }
-  await admin.from('app_codigos_acesso').update({ usado_em: new Date().toISOString() }).eq('id', cod.id)
-  // liga este login ao código da família (a família continua sem nome no banco)
-  await admin.from('app_acesso_familia').upsert({ user_id: user.id, familia_id: cod.familia_id, ativo: true, criado_por: cod.gerado_por })
-  const { data: ses, error } = await publico().auth.signInWithPassword({ phone: telefone, password: senhaTemporaria })
-  await admin.auth.admin.updateUserById(user.id, { password: crypto.randomUUID() }) // invalida a senha usada
-  if (error || !ses.session) return Response.json({ ok: false }, { status: 500 })
-  return Response.json({ ok: true, access_token: ses.session.access_token, refresh_token: ses.session.refresh_token })
+  const v = await admin.from('app_acesso_familia').upsert({
+    user_id: id, familia_id: uso.familia_id, contato_hash: contato, ativo: true, criado_por: uso.gerado_por
+  })
+  if (v.error) throw new Error(v.error.message)
+
+  // Gera um passe de uso único e troca por uma sessão. Nenhum e-mail é enviado.
+  const link = await admin.auth.admin.generateLink({ type: 'magiclink', email: email! })
+  if (link.error) throw new Error(link.error.message)
+  const s = await publico().auth.verifyOtp({ type: 'magiclink', token_hash: link.data.properties.hashed_token })
+  if (s.error || !s.data.session) throw new Error(s.error?.message ?? 'sem sessão')
+  return responder({ ok: true, access_token: s.data.session.access_token, refresh_token: s.data.session.refresh_token })
 })

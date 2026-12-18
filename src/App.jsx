@@ -10,8 +10,8 @@ import { Saque, EntregaSheet, Avisos, Privacidade, Porque, Agente, NovaEntrega }
 import { Agenda, MinhaFamilia, Extrato, Revisoes, Ouvidoria, Pesquisa, Canais, TrocarPin } from './screens/Mais.jsx'
 import AgenteApp from './screens/Agente.jsx'
 import { loadState, saveState, resetState, useOnline } from './lib/core.js'
-import { useSync } from './lib/extras.js'
-import { carregarDoServidor } from './lib/api.js'
+import { avisarNoCelular, useSync } from './lib/extras.js'
+import { atualizarRevisoes, carregarEquipe, carregarFamilia, sairDaConta } from './lib/api.js'
 
 export default function App() {
   const [s, setS] = useState(loadState)
@@ -24,21 +24,47 @@ export default function App() {
   const online = useOnline()
   const [esqueci, setEsqueci] = useState(false)
 
-  const set = useCallback(p => setS(prev => { const n = { ...prev, ...p }; saveState(n); return n }), [])
+  const set = useCallback(p => setS(prev => { const n = { ...prev, ...(typeof p === 'function' ? p(prev) : p) }; saveState(n); return n }), [])
   const toast = t => { setMsg(t); clearTimeout(toast.t); toast.t = setTimeout(() => setMsg(null), 3600) }
   const go = t => { setTab(t); setView(null); setSheet(null); bodyRef.current && (bodyRef.current.scrollTop = 0) }
   const open = v => { setView(v); setSheet(null); bodyRef.current && (bodyRef.current.scrollTop = 0) }
-  const sair = () => { resetState(); location.reload() }
+  const sair = async () => {
+    if ((s.outbox || []).length && !confirm('Há envios que ainda não chegaram ao servidor. Se você sair agora, eles se perdem. Sair mesmo assim?')) return
+    resetState(); await sairDaConta(); location.reload()
+  }
 
   useEffect(() => { document.documentElement.style.setProperty('--z', s.letra || 1) }, [s.letra])
-  useSync(s, set, online)
 
-  /* Com o backend ligado, troca os dados de exemplo pelos dados reais da família (tabelas do painel). */
+  /* Ligado ao banco: busca os dados ao abrir, ao voltar para o app, depois de cada envio e a cada 2 minutos. */
+  const atual = useRef(s); atual.current = s
+  const buscando = useRef(false)
+  const buscar = useCallback(async () => {
+    const c = atual.current
+    if (!backendAtivo() || !c.onboarded || buscando.current || !navigator.onLine) return
+    buscando.current = true
+    try {
+      if (c.papel === 'agente') { const d = await carregarEquipe(c); set(cur => ({ agenteDados: { ...d.agenteDados, apelidos: cur.agenteDados.apelidos, registradas: cur.agenteDados.registradas, codigos: cur.agenteDados.codigos }, falhaLeitura: false, sincronizadoEm: new Date().toISOString() })) }
+      else {
+        const d = await carregarFamilia(atual.current)
+        const antes = new Map(c.entregas.map(e => [e.id, e.status]))
+        const novas = d.entregas.filter(e => e.status === 'validada' && antes.get(e.id) === 'conferindo')
+        const chegou = new Set(d.entregas.map(e => e.idLocal))
+        /* o que ainda está na fila continua na tela */
+        set(cur => ({ ...d, entregas: [...cur.entregas.filter(e => e.fila && !chegou.has(e.id)), ...d.entregas], familia: { ...cur.familia, id: d.familia?.id || cur.familia.id, criancas: d.familia?.criancas ?? cur.familia.criancas }, falhaLeitura: false, sincronizadoEm: new Date().toISOString() }))
+        if (novas.length && c.canais.app) avisarNoCelular('Entrega validada', novas.length === 1 ? `${novas[0].kg} kg de ${novas[0].material} conferidos pela equipe.` : `${novas.length} entregas foram conferidas pela equipe.`)
+        if (c.contestacoes.length) { const l = await atualizarRevisoes(c.contestacoes); set(cur => ({ contestacoes: cur.contestacoes.map(r => l.find(n => n.id === r.id && n.status === 'decidida') || r) })) }
+      }
+    } catch (e) { set({ falhaLeitura: true }) } finally { buscando.current = false }
+  }, [set])
   useEffect(() => {
-    if (!backendAtivo() || s.papel !== 'familia' || !online) return
-    if (!s.familiaId) { set({ semAcesso: true }); return } // login ainda não ligado a uma família: primeira entrada é com a agente
-    carregarDoServidor().then(d => d && set({ ...d, familia: { ...s.familia, ...d.familia }, sincronizadoEm: new Date().toISOString() })).catch(() => {})
-  }, [s.familiaId, online])
+    buscar()
+    const ver = () => document.visibilityState === 'visible' && buscar()
+    document.addEventListener('visibilitychange', ver); const t = setInterval(buscar, 120000)
+    return () => { document.removeEventListener('visibilitychange', ver); clearInterval(t) }
+  }, [s.onboarded, s.papel, online, buscar])
+  useSync(s, set, online, buscar)
+  const hora = s.sincronizadoEm && new Date(s.sincronizadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+  const estado = !online ? 'Sem internet: mostrando o último saldo salvo' : CONFIG.DEMO ? 'Atualizado agora' : s.falhaLeitura ? `Não conseguimos atualizar. ${hora ? 'Dados de ' + hora : 'Se continuar, saia e entre de novo com um código'}` : hora ? `Atualizado em ${hora}` : 'Buscando seus dados...'
 
   /* Botão voltar do Android: fecha folha, depois tela, depois volta ao Início, depois minimiza. */
   const stateRef = useRef({}); stateRef.current = { sheet, view, tab }
@@ -66,7 +92,7 @@ export default function App() {
     <div className="app"><div className="onb">
       <div className="hero" style={{ justifyContent: 'flex-start', paddingTop: 30 }}>
         <img className="logo" src={logo} alt="" style={{ width: 60, height: 60, margin: '0 auto' }} />
-        <h1 className="center" style={{ fontSize: 'calc(26px * var(--z))' }}>Olá, {s.papel === 'agente' ? CONFIG.agente.nome : s.familia.apelido}</h1>
+        <h1 className="center" style={{ fontSize: 'calc(26px * var(--z))' }}>Olá, {s.papel === 'agente' ? (CONFIG.DEMO ? CONFIG.agente.nome : 'equipe') : s.familia.apelido || 'tudo bem?'}</h1>
         <Pin label="Digite seu PIN para entrar" onDone={v => { if (v !== s.pin) return false; setLocked(false) }} />
       </div>
       <button className="why" style={{ alignSelf: 'center' }} onClick={() => setEsqueci(true)}>Esqueci meu PIN</button>
@@ -88,7 +114,7 @@ export default function App() {
           tab === 'entregas' ? <Entregas {...props} /> :
           tab === 'filhos' ? <Filhos {...props} /> :
           tab === 'agenda' ? <Agenda {...props} /> : <Ajuda {...props} />}
-        {!V && <div className={'net' + (online ? '' : ' off')}><Icon n={online ? 'wifi' : 'wifioff'} size={14} />{online ? 'Atualizado agora' : 'Sem internet: mostrando o último saldo salvo'}</div>}
+        {!V && <div className={'net' + (online && !s.falhaLeitura ? '' : ' off')}><Icon n={online ? 'wifi' : 'wifioff'} size={14} />{estado}</div>}
       </main>
       {!['saque', 'nova', 'ouvidoria', 'pesquisa', 'trocarpin'].includes(view) && (
         <nav className="tabs five" aria-label="Menu">

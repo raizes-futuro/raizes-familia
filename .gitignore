@@ -7,3 +7,6 @@ keystore.properties
 
 # chave de assinatura em base64 (vai só no secret RF_KEYSTORE_BASE64 do GitHub)
 chave-base64.txt
+
+# variáveis locais (URL e chave do projeto de teste)
+.env*.local

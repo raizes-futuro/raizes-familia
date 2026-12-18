@@ -11,7 +11,7 @@ npx cap sync android && npx cap open android   # abre no Android Studio
 ```
 
 ## Estrutura
-- `src/lib/mapa.js`: nomes das tabelas e colunas do Supabase do painel (o único lugar a ajustar)
+- `src/lib/api.js`: conversa com o Supabase do painel (o único arquivo que conhece tabelas e funções)
 - `src/config.js`: modo demonstração, saque pelo app, contatos da agente e URL da política
 - `src/data.js`: dados de exemplo da família
 - `src/screens/`: boas-vindas e cadastro, abas (Início, Entregas, Filhos, Ajuda) e telas por cima (saque, revisão, avisos, privacidade, cálculo, agente)
