@@ -77,7 +77,7 @@ export default function RegistrarColeta({ s, set, passoInicial = 1, antes = null
     } finally { setSalvando(false) }
   }
 
-  if (exigeTermo && !comFoto) return <TermoColeta aoAceitar={async () => {
+  if (exigeTermo && !comFoto) return <TermoColeta agente={s.papel === 'agente'} aoAceitar={async () => {
     const a = await novoAceite()
     set(cur => ({ aceiteTermo: a, outbox: enfileirar(cur, 'aceite', a, 'ACE').outbox }))
   }} />
