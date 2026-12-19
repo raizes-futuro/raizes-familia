@@ -60,6 +60,9 @@ export default function RegistrarColeta({ s, set, passoInicial = 1, antes = null
   const step = d => setPeso(String(Math.max(0, +(p + d).toFixed(1))).replace('.', ','))
   const local = lugar.trim() || (gps && gps !== 'buscando' ? gps.texto : '')
   const pronto = prontoFora && foto?.arquivo && analise?.pHash && material && p > 0 && p <= 500 && local.length > 1 && !salvando
+  /* O botão travado diz o que falta, na ordem da tela. */
+  const falta = !prontoFora ? 'Escolha a família' : !foto?.arquivo ? 'Tire a foto' : !analise?.pHash ? 'Lendo a foto...' : !material ? 'Escolha o material'
+    : !(p > 0) ? 'Informe o peso' : p > 500 ? 'Peso acima de 500 kg' : local.length <= 1 ? 'Diga onde foi a coleta' : 'Complete os passos'
   const n = i => passoInicial + i
   const sug = analise?.sugestao
   const ia = estadoIA()
@@ -117,7 +120,7 @@ export default function RegistrarColeta({ s, set, passoInicial = 1, antes = null
 
       {!online && <div className="box aviso">Sem internet agora. Pode registrar: a coleta fica guardada e vai sozinha quando o sinal voltar.</div>}
       {erro && <div className="box red">{erro}</div>}
-      <button className="cta" disabled={!pronto} onClick={enviar}>{salvando ? 'Guardando...' : pronto ? rotuloBotao : 'Complete os passos'}</button>
+      <button className="cta" disabled={!pronto} onClick={enviar}>{salvando ? 'Guardando...' : pronto ? rotuloBotao : falta}</button>
       <p className="c-muted" style={{ fontSize: 'calc(12.5px * var(--z))', marginTop: 8 }}>{comFoto ? 'Uma cópia da foto vai para a coordenação, para conferir a coleta e ensinar o app. A coordenação confere a coleta antes de ela contar.' : 'A foto fica no celular. A coordenação confere a coleta antes de ela contar.'}</p>
     </>
   )
