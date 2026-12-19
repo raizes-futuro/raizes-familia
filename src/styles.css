@@ -239,3 +239,21 @@ textarea.in { min-height: 96px; resize: none }
 .search input { flex: 1; border: 0; background: transparent; min-height: 50px; font-size: calc(15px * var(--z)) }
 .search input:focus { outline: none }
 .big-code { font-weight: 500; letter-spacing: var(--apertado); font-family: var(--mono); font-size: calc(48px * var(--z)); letter-spacing: .12em; text-align: center; margin: 16px 0 4px; color: var(--green) }
+
+/* ---------- Computador e tablet deitado ----------
+   No celular, o app é uma coluna com o menu embaixo. Na tela larga, o menu vai para a
+   esquerda e o conteúdo fica numa coluna de leitura confortável, no meio do espaço que sobra. */
+@media (min-width: 900px) {
+  .app:has(> nav.tabs) { max-width: none; flex-direction: row }
+  .app > nav.tabs { order: -1; display: flex; flex-direction: column; gap: 4px; width: 232px; flex: 0 0 232px;
+    padding: 28px 14px; border-top: 0; border-right: 1px solid var(--line) }
+  .app > nav.tabs button { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 48px; padding: 0 14px;
+    border-radius: 12px; font-size: calc(14.5px * var(--z)) }
+  .app > nav.tabs.five button { font-size: calc(14.5px * var(--z)) }
+  .app > nav.tabs button.on { background: var(--green-s, #e4eee2) }
+  .app > nav.tabs button.on::before { top: 12px; bottom: 12px; left: 0; width: 3px; height: auto }
+  .app:has(> nav.tabs) > .body { padding-inline: max(28px, calc((100% - 760px) / 2)); padding-top: 32px }
+  .app .sheet { max-width: 620px; margin: 0 auto; border-radius: 20px 20px 0 0 }
+  .app .toast { max-width: 480px; margin: 0 auto; bottom: 28px }
+  .app:not(:has(> nav.tabs)) { max-width: 620px }
+}
