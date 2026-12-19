@@ -234,6 +234,7 @@ function EntregaAgente({ s, set, A, toast }) {
   const escolha = <>
     <span className="lbl">1. De quem é a coleta</span>
     {REAL && A.familias.length > 12 && <input className="in" style={{ marginBottom: 10 }} value={q} onChange={e => setQ(e.target.value)} placeholder={BUSCA} aria-label="Buscar família" />}
+    {!A.familias.some(x => x.consentimento) && <div className="box nota">Ainda não há família cadastrada com autorização. O cadastro é feito no painel, em Famílias. Depois de salvar lá, ela aparece aqui.</div>}
     <div className="chipsl">{A.familias.filter(x => x.consentimento && (x.id === fam || (x.nome + (x.codigo || '')).toLowerCase().includes(q.toLowerCase()))).map(x => <button key={x.id} className={'chip' + (fam === x.id ? ' on' : '')} onClick={() => setFam(x.id)} aria-pressed={fam === x.id}>{x.nome}{!x.celular ? ' · sem celular' : ''}</button>)}</div>
   </>
   return (
